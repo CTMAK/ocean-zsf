@@ -1,0 +1,36 @@
+sequenceDiagram
+  participant U as Frontend · Planned
+  participant B as Backend и locks · Planned
+  participant S as File Service и ZFS · Planned
+  participant N as Node Agent · Planned
+  participant C as Session container · Planned
+  U->>B: Planned: start session in Backend/API
+  B->>B: Planned: authorize, atomically lock and claim epoch
+  B->>S: Planned: pin directory identity and issue scoped grant
+  S-->>B: Planned: grant and committed state ref
+  B->>N: Planned: prepare session with grant and epoch
+  N->>S: Planned: read state generation, scoped mount handshake
+  S-->>N: Planned: validated scope and generation
+  alt Planned: preparation succeeds
+    N->>C: Planned: create private mounts and restore native state
+    N-->>B: Planned: ready
+    B->>U: Planned: LOCKING, flush tracked editor saves
+    U->>B: Planned: save with expected revision
+    B->>S: Planned: persist saves and establish writer barrier
+    S-->>B: Planned: durable save barrier
+    B->>N: Planned: permit agent writer phase
+    N->>C: Planned: execute turn
+    C-->>N: Planned: turn result
+    N->>C: Planned: stop all workspace writers
+    N->>S: Planned: flush and commit checkpoint generation
+    S-->>B: Planned: durable generation ready
+    B->>B: Planned: CAS current generation and update revisions
+    B->>U: Planned: reload files then permit editor writes
+  else Planned: preparation fails
+    N-->>B: Planned: error with operation ID
+    B->>S: Planned: revoke epoch and drain admitted writes
+    S-->>B: Planned: fence confirmed
+    B->>N: Planned: stop and cleanup mounts and staging
+    B->>B: Planned: release lock only after fence
+    B-->>U: Planned: failed or RecoveryRequired if fence uncertain
+  end

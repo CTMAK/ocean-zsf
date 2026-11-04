@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ocean-zfs"
+version = "0.1.0"
+description = "Ocean storage server, scoped file access and ZFS control"
+requires-python = ">=3.12"
+dependencies = []
+
+[project.scripts]
+ocean-zfs = "ocean_zfs.server:main"
+ocean-zfs-executor = "ocean_zfs.executor:main"
+
+[tool.setuptools.packages.find]
+include = ["ocean_zfs*"]
+
+[tool.ruff]
+line-length = 79
+target-version = "py312"
+extend-exclude = ["docs/scripts"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "E501", "W"]

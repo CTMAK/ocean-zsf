@@ -1,0 +1,33 @@
+[Unit]
+Description=Ocean ZFS mutually authenticated storage API
+Requires=ocean-zfs-executor.service
+After=ocean-zfs-executor.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ocean-zfs
+Group=ocean-zfs
+WorkingDirectory=/opt/ocean-zfs
+StateDirectory=ocean-zfs
+StateDirectoryMode=0700
+UMask=0077
+ExecStart=/usr/bin/python3 -m ocean_zfs.server --config /etc/ocean-zfs/server.json
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=180
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+CapabilityBoundingSet=
+ReadWritePaths=/var/lib/ocean-zfs /srv/ocean
+ReadOnlyPaths=/etc/ocean-zfs
+
+[Install]
+WantedBy=multi-user.target

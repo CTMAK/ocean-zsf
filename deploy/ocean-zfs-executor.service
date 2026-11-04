@@ -1,0 +1,23 @@
+[Unit]
+Description=Ocean ZFS local restricted control executor
+After=zfs.target
+RequiresMountsFor=/srv/ocean
+Before=ocean-zfs.service
+
+[Service]
+Type=simple
+User=root
+Group=ocean-zfs
+WorkingDirectory=/opt/ocean-zfs
+RuntimeDirectory=ocean-zfs
+RuntimeDirectoryMode=0750
+UMask=0077
+ExecStart=/usr/bin/python3 -m ocean_zfs.executor --config /etc/ocean-zfs/executor.json
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+RestrictAddressFamilies=AF_UNIX
+# Keep host mount namespace: ZFS mounts must be visible to the API service.
+
+[Install]
+WantedBy=multi-user.target

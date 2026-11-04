@@ -1,0 +1,41 @@
+classDiagram
+  class Server {
+    +Service service
+    +process_request()
+  }
+  class Service {
+    +request()
+    +create_grant()
+    +checkpoint()
+    +prepare_backup()
+    +close()
+  }
+  class Tree {
+    +int fd
+    +subtree()
+    +read()
+    +write()
+    +close()
+  }
+  class ControlClient {
+    +execute()
+  }
+  class ZFS {
+    +create()
+    +execute()
+  }
+  class Workspace {
+    +open()
+    +write()
+    +flush()
+    +release()
+  }
+  class Client {
+    +call()
+  }
+  Server --> Service : injected
+  Service "1" *-- "0..*" Tree : grant roots
+  Service --> ControlClient : local control RPC
+  ControlClient ..> ZFS : Unix socket process boundary
+  Workspace --> Client : scoped HTTPS calls
+  Client ..> Server : mTLS network boundary

@@ -1,0 +1,26 @@
+flowchart LR
+  UI["Ocean Frontend · Planned"] -->|"File API и чат · Planned"| BE["Ocean Backend и Runtime · Planned"]
+  BE -->|"метаданные и epochs · Planned"| DB[("Metadata DB · Planned")]
+  subgraph Storage["Storage Server · trusted · Planned"]
+    FS["File Service Backend и grant enforcement · Planned"]
+    CT["Локальный ограниченный ZFS executor · Planned"]
+    Z[("Project и session datasets · Planned")]
+    FS -->|"scoped POSIX operations · Planned"| Z
+    CT -->|"lifecycle и snapshots · Planned"| Z
+  end
+  BE -->|"authorize и revoke grants · Planned"| FS
+  BE -->|"административные ID operations · Planned"| CT
+  subgraph Node["Agent Node · potentially compromised · Planned"]
+    NA["Ocean Node Agent · Planned"]
+    SC["Scoped filesystem client · Planned"]
+    LS[("Local session staging · Planned")]
+    C["Временный session container · Planned"]
+    NA -->|"local Docker и private namespace · Planned"| C
+    SC -->|"только workspace · Planned"| C
+    LS -->|"agent-state · Planned"| C
+  end
+  BE -->|"mTLS start stop commands · Planned"| NA
+  SC <-->|"scoped file protocol и server fence · Planned"| FS
+  NA <-->|"checkpoint generations · Planned"| FS
+  Z -->|"независимая backup replication · Planned"| BK[("Backup Server · отдельные права · Planned")]
+  DB -->|"отдельная metadata backup · Planned"| BK
