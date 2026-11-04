@@ -33,6 +33,7 @@ sudo zpool status oceanpool
 - [Реализованный контракт и ограничения](docs/implementation.md).
 - [Установка и эксплуатация](docs/operations.md).
 - [Результаты испытаний](docs/test-report.md).
+- [План рефакторинга после появления Backend](docs/backend-refactoring-plan.md).
 - [Целевая архитектура](docs/architecture/storage/ocean-zfs.md).
 - [Архитектурные представления](docs/architecture.md).
 - [Структура проекта](docs/structure.md).
@@ -43,13 +44,12 @@ sudo zpool status oceanpool
 
 ## Git и участие
 
-Локальная ветка `main`, remote `https://github.com/CTMAK/ocean-zsf.git`. Создание GitHub-репозитория не подтверждено. Commit/push не выполнялись. После просмотра изменений:
+Ветка `main` отслеживает `origin/main`, remote — `https://github.com/CTMAK/ocean-zsf.git`. Пользователь создал коммит `e547ac4` (`Ocean ZFS test server`). Агент не выполняет commit/push автоматически. После просмотра новых изменений:
 
 ```bash
 git add .
-git commit -m "Implement Ocean ZFS test server"
-gh repo create CTMAK/ocean-zsf --private
+git commit -m "Document Backend integration and refactoring plan"
 git push -u origin main
 ```
 
-Если GitHub-репозиторий уже существует, пропустите `gh repo create`. Инфраструктурные изменения проверяйте на тестовых проектах; изменения архитектуры сопровождайте описанием границ доверия и восстановления.
+Инфраструктурные изменения проверяйте на тестовых проектах; изменения архитектуры сопровождайте описанием границ доверия и восстановления.
