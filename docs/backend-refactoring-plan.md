@@ -1,6 +1,6 @@
 # План рефакторинга Ocean ZFS после появления Backend
 
-Статус: **Planned — план для согласования, рефакторинг не выполнен**.
+Статус: **Планируется — план для согласования, рефакторинг не выполнен**.
 Дата: 04.11.2026. Основание: тестовый v0.1 и запрос пользователя.
 Текущий реализованный контракт: [implementation.md](implementation.md).
 Подтверждённые проверки: [test-report.md](test-report.md).
@@ -13,9 +13,9 @@
 
 Не менять уже принятые решения: отдельный dataset проекта, проектная `.agents`, нативные форматы сессий, один контейнер на активную сессию, Directory Lock на всю сессию и Editor Lock на turn. Backend не управляет удалённым Docker Engine: локальными mounts/контейнерами управляет Node Agent.
 
-## 2. Границы ответственности Planned
+## 2. Границы ответственности Планируется
 
-| Участник | Что принадлежит ему после интеграции Planned |
+| Участник | Что принадлежит ему после интеграции Планируется |
 |---|---|
 | Backend | Пользователи, права, бизнес-сущность проекта, каталог сессий, agent/native ID и версии, UI-статусы, orchestration, барьеры редактора и Directory Lock |
 | Ocean ZFS | Физические dataset bindings/GUID, квоты, файловые операции, серверное enforcement grant/epoch/writer phase, committed state generations, snapshots, storage lifecycle journal и backup |
@@ -25,7 +25,7 @@ Backend решает, кому разрешена операция; Storage не
 
 Источник истины для бизнес-прав — Backend. Storage возвращает физический binding/ref и его версию; Backend сохраняет ссылку на этот ресурс. Ни одна сторона не должна молча менять чужую модель или выводить разрешение только из UID/IP вычислителя.
 
-## 3. Сначала зафиксировать baseline и контракт — P0, Planned
+## 3. Сначала зафиксировать baseline и контракт — P0, Планируется
 
 1. Зафиксировать v0.1, текущее metadata schema и существующие project/session/snapshot refs. Сделать проверяемый backup до миграций, включая независимое сохранение ключей.
 2. Описать версионируемый storage contract: request/operation IDs, авторизация, expected revision/generation, binding version, epoch, сроки, retries и ошибки. HTTP endpoint style выбрать после этого; замена RPC на REST сама по себе проблему не решает.
@@ -34,20 +34,20 @@ Backend решает, кому разрешена операция; Storage не
 
 Критерий завершения: один сценарий проходит через настоящий Backend — создать проект → разрешить рабочую папку → запустить test container → сохранить checkpoint → отозвать доступ → resume в новом контейнере.
 
-## 4. Разделить Service без смены поведения — P0, Planned
+## 4. Разделить Service без смены поведения — P0, Планируется
 
 Рекомендуемое внутреннее разбиение одного приложения, не новых микросервисов:
 
 ```text
 ocean_zfs/
-  service.py       # Planned: тонкий facade и координация операций
-  api/             # Planned: transport, validation, service identity
-  metadata/        # Planned: schema, migrations, repositories, journal
-  projects/        # Planned: provisioning и lifecycle storage resources
-  access/          # Planned: grants, scope, epochs, revoke/drain, phase
-  checkpoints/     # Planned: ingest, manifests, commit/CAS, restore, GC
-  snapshots/       # Planned: snapshot policy и recovery references
-  backups/         # Planned: catalog, export/replication, verification
+  service.py       # Планируется: тонкий facade и координация операций
+  api/             # Планируется: transport, validation, service identity
+  metadata/        # Планируется: schema, migrations, repositories, journal
+  projects/        # Планируется: provisioning и lifecycle storage resources
+  access/          # Планируется: grants, scope, epochs, revoke/drain, phase
+  checkpoints/     # Планируется: ingest, manifests, commit/CAS, restore, GC
+  snapshots/       # Планируется: snapshot policy и recovery references
+  backups/         # Планируется: catalog, export/replication, verification
 ```
 
 Существующие `Tree`, `Client`, `ControlClient`, `ZFS` сначала оставить за текущими интерфейсами. Переносить по одному направлению, начиная с metadata repositories и checkpoint storage. Не менять одновременно transport, формат данных, блокировки и структуру пакета.
@@ -56,28 +56,28 @@ ocean_zfs/
 
 Критерий завершения: прежний API и persisted данные совместимы, security tests и VM scenarios проходят, природа ошибок/retries не изменилась. Не назначать произвольный предел строк вместо проверки ответственности модулей.
 
-## 5. Убрать дублирование Backend metadata — P0, Planned
+## 5. Убрать дублирование Backend metadata — P0, Планируется
 
 SQLite в текущем Storage локальна: она не является нативной БД агента и не открывается через NFS. Сам факт появления Backend не делает её автоматически лишней.
 
-| Текущие данные | Направление изменения Planned |
+| Текущие данные | Направление изменения Планируется |
 |---|---|
 | Бизнес-состояние проекта/сессии, agent type, native ID/version | Основная запись в Backend; совместимые сведения для восстановления остаются в immutable manifests |
 | Dataset name/GUID, storage generation, provisioning/deletion progress | Минимальный локальный registry/journal Storage; Backend получает ref/status/version |
 | Grant scope, Node identity, epoch, revocation, current writer phase | Enforcement на Storage, команда выдачи/отзыва приходит от Backend |
 | Current committed generation и CAS state | Storage; Backend хранит ссылку и отображаемый статус, не назначает поколение успешным до durable ACK |
 
-Возможная модель: `storage_projects`, `state_streams`, `grants`, `generations`, `operations` — названия Planned, не готовая новая схема. Выбирать SQL/SQLite или другое durable хранилище после описания требований; не переносить живой control-state в JSON только ради отказа от SQL.
+Возможная модель: `storage_projects`, `state_streams`, `grants`, `generations`, `operations` — названия Планируется, не готовая новая схема. Выбирать SQL/SQLite или другое durable хранилище после описания требований; не переносить живой control-state в JSON только ради отказа от SQL.
 
 Миграция: versioned schema → копия и dry run → сопоставление старых IDs/refs → проверка generations/manifests → maintenance/fencing → переключение → проверка → сохранение rollback window. Не удалять старые таблицы, backup и keys до успешной сверки. При rollback отозвать новые grants: возврат старой БД не должен возродить старого writer.
 
 Критерий завершения: один владелец каждого бизнес-поля, явные storage refs и проверенное восстановление после прерывания миграции. Нативные форматы и UUID сессий не меняются.
 
-## 6. Пересмотреть файловый транспорт — P0, Planned
+## 6. Пересмотреть файловый транспорт — P0, Планируется
 
 Собственный FUSE не считать окончательно выбранным только потому, что есть прототип. Backend управляет жизненным циклом файлового доступа независимо от транспорта; data plane не обязан проксировать каждый байт через бизнес-процесс Backend.
 
-| Вариант Planned | Когда рассматривать | Что требуется доказать |
+| Вариант Планируется | Когда рассматривать | Что требуется доказать |
 |---|---|---|
 | NFSv4 с ограниченной серверной политикой | Worker доверенный, важна зрелая файловая семантика | Допустимый host blast radius, namespace, UID/auth policy, stale handles и реальный fencing |
 | Scoped gateway и FUSE client | Нужно server-side ограничение worker выбранной областью | POSIX-совместимость, отсутствие scope escape, отзыв handles, performance и стоимость сопровождения |
@@ -89,7 +89,7 @@ Mount подготавливает Node Agent в приватном mount namesp
 
 Критерий завершения: согласованы threat model и transport decision с измерениями. До этого не расширять FUSE в полноценную собственную файловую систему и не обещать совместимость со всеми development tools.
 
-## 7. Оптимизация только после измерений — P1, Planned
+## 7. Оптимизация только после измерений — P1, Планируется
 
 Собрать baseline: p50/p95/p99 read/write/stat/readdir/fsync, число RPC и TLS handshakes, CPU/RAM обеих VM, bytes transferred, throughput, lock wait/fence duration и checkpoint/backup lag. Workloads: Git checkout/status/commit, выбранные npm/pip/build проекты, мелкие файлы, большие binaries и несколько непересекающихся сессий. Сравнивать одинаковые данные/нагрузку до и после изменения.
 
@@ -104,7 +104,7 @@ Mount подготавливает Node Agent в приватном mount namesp
 
 Критерии задаются по фактической нагрузке и SLA; численные latency/RPO/RTO пока неизвестны. Оптимизация принимается, если даёт измеримый выигрыш без потери изоляции, durability и корректности повторов.
 
-## 8. Интеграция lifecycle и эксплуатация — P1, Planned
+## 8. Интеграция lifecycle и эксплуатация — P1, Планируется
 
 - Backend запускает provisioning/recovery/delete через operation journal. Повтор запроса с тем же ID не создаёт второй ресурс; неизвестный исход сначала проверяется.
 - Для turn: freeze editors → разрешённые pending saves → durable save barrier → agent phase → stop/drain всех writers → reload/revision refresh → browser phase. Проверять несколько вкладок и фоновые subprocesses.
@@ -113,7 +113,7 @@ Mount подготавливает Node Agent в приватном mount namesp
 - Отдельно согласовать restore отдельного файла/проекта, атомарное переключение binding generation и инвалидирование старых grants. Не делать destructive rollback основным пользовательским путём.
 - Убрать test CA и временные Backend credentials с worker; продумать ротацию сертификатов, secret/key store, audit без содержимого файлов и resource limits служб.
 
-## 9. Проверки перед переключением — P0/P1, Planned
+## 9. Проверки перед переключением — P0/P1, Планируется
 
 Contract/regression tests дополняются сценариями: Backend restart/timeout, Storage restart, потерянный ACK, replay старого epoch, два Node с одной сессией, Node/network partition, rename/symlink/inode races, ENOSPC во время fsync/checkpoint, dirty client cache после revoke, падение между FS и metadata commit, interrupted schema migration и восстановление из backup без исходного primary.
 
@@ -138,4 +138,4 @@ Contract/regression tests дополняются сценариями: Backend r
 согласованный lease update, Node inventory и JSON diagnostics. См.
 [подготовительный контракт](backend-preparation.md) и [новые проверки](test-report.md).
 Это не выполнение разделов миграции metadata, декомпозиции Service, смены
-транспорта или внедрения Backend; остальной план сохраняет статус Planned.
+транспорта или внедрения Backend; остальной план сохраняет статус Планируется.

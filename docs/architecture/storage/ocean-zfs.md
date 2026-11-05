@@ -1,6 +1,6 @@
 # Ocean ZFS — архитектура файлового хранилища Ocean
 
-Дата: 04.11.2026. Статус: **целевая архитектура Planned; отдельно реализован тестовый прототип v0.1**. Ниже сохранено проектирование, включая ещё не реализованные возможности. Фактический объём: [implementation.md](../../implementation.md); установка: [operations.md](../../operations.md); проверки: [test-report.md](../../test-report.md). Не считать все проектные возможности ниже уже работающими.
+Дата: 04.11.2026. Статус: **целевая архитектура Планируется; отдельно реализован тестовый прототип v0.1**. Ниже сохранено проектирование, включая ещё не реализованные возможности. Фактический объём: [implementation.md](../../implementation.md); установка: [operations.md](../../operations.md); проверки: [test-report.md](../../test-report.md). Не считать все проектные возможности ниже уже работающими.
 
 Основание: задание пользователя и `Projects/Linux/Ocean/Ocean_Architecture_Context.md` в подключённом Obsidian vault, версия 0.1 от 03.11.2026. Текущее задание уточняет этот контекст: dataset на проект и отдельный Ocean Node Agent для MVP уже приняты. Остальные рекомендации ниже не считаются утверждёнными.
 
@@ -8,7 +8,7 @@
 
 Ocean ZFS хранит обычные пользовательские файлы, проектные `.agents`, долговременное нативное состояние harness и snapshots. Обеспечивает квоты, контроль целостности блоков и материал для внешних резервных копий. ZFS не является базой авторизации, диспетчером контейнеров или распределённым менеджером блокировок.
 
-| Компонент Planned | Ответственность | Граница |
+| Компонент Планируется | Ответственность | Граница |
 |---|---|---|
 | Frontend | Выбор проекта/директории, редактор, чат, согласие на удаление | Только Backend API, без NFS и ZFS credentials |
 | Backend | Права, File API, Project/Session UUID, Directory Lock, Editor Lock, epochs, операции и аудит | Не управляет удалённым Docker Engine |
@@ -32,7 +32,7 @@ Ocean ZFS хранит обычные пользовательские файл�
 
 ## 3. Dataset Architecture
 
-### 3.1. Рекомендуемая иерархия Planned
+### 3.1. Рекомендуемая иерархия Планируется
 
 ```text
 tank/ocean                                  организационный dataset
@@ -66,7 +66,7 @@ tank/ocean                                  организационный datas
 
 Человеческое название проекта — только metadata. UUID проекта не меняется при переименовании, переносе узла и восстановлении; filesystem GUID после clone/receive проверяется и переобвязывается явно. Пользовательская строка никогда не становится ZFS dataset name. Restore создаёт новый storage generation и увеличивает `binding_version`, инвалидируя старые handles.
 
-## 4. Storage Properties Planned
+## 4. Свойства Storage — Планируется
 
 Это исходные профили для экспериментов, не готовая production-конфигурация. Версии Linux/OpenZFS, CPU, диски, число файлов, размер проектов и интенсивность записи ещё неизвестны. Не создаём dataset на каждый тип файла внутри смешанного проекта.
 
@@ -93,7 +93,7 @@ Encryption: рекомендованы encryption roots отдельно для 
 
 ### 5.1. Сравнение вариантов
 
-| Вариант Planned | Защита от root на Node | Сложность | Производительность и семантика |
+| Вариант Планируется | Защита от root на Node | Сложность | Производительность и семантика |
 |---|---|---|---|
 | A. Общий NFSv4 export + Node bind mount | Низкая: Node видит общий export | Низкая | Нативный POSIX-подобный доступ; хороший кандидат для доверенной лаборатории |
 | B. Export dataset проекта на конкретный Node | Ограничивает другие проекты, но Node читает соседние папки допущенного проекта | Средняя: динамические exports/ACL | Меньше blast radius; не выполняет строгое требование scope=поддиректория |
@@ -127,7 +127,7 @@ Backend авторизует `project_id`, `directory_id`, права и Node, �
 
 Node Agent проверяет подписанную команду, node/session/epoch, создаёт отдельный private mount namespace и приватные mountpoints. В строгом варианте он монтирует scoped client; в доверенном NFS-варианте монтирует допущенный export вне контейнера и делает bind выбранного каталога. Контейнерный root не получает host root; агент запускается непривилегированным UID, без Docker socket, host PID/network, CAP_SYS_ADMIN, mount propagation, host devices. Capabilities drop, seccomp/LSM и egress policy — отдельные контролируемые настройки.
 
-| Target в контейнере | Источник Planned | Режим |
+| Target в контейнере | Источник Планируется | Режим |
 |---|---|---|
 | `/workspace` | Только `Backend/API`, серверный grant или bind доверенного NFS | RW, nosuid,nodev, без вложенных чужих mounts |
 | `/agent-config` | Отобранные `.agents/<harness>` и `.agents/shared`, pinned revision | RO,nodev,nosuid,noexec |
@@ -141,7 +141,7 @@ RO bind не запрещает изменение того же файла че
 
 ## 7. Session State Storage
 
-### 7.1. Файловая модель Planned
+### 7.1. Файловая модель — Планируется
 
 ```text
 /srv/ocean/session-state/<project-id>/
@@ -183,7 +183,7 @@ Epoch монотонный и хранится в транзакционной �
 
 ## 8. Project Lifecycle
 
-| Этап Planned | Последовательность и результат |
+| Этап Планируется | Последовательность и результат |
 |---|---|
 | Create | Backend создаёт `Provisioning` и operation ID, проверяет policy/quota; создаёт два листовых dataset и ключи, фиксирует GUID; не выдаёт доступ до готовности |
 | Права/структура | Внутренний storage UID/GID, каталоги по allowlist, restrictive umask и ACL, свойства/квоты; контейнерный UID не равен праву на весь user dataset |
@@ -202,7 +202,7 @@ Provisioning не атомарен с ZFS: reconciliation сверяет operati
 
 ### 9.1. Кандидат политики для согласования
 
-| Защита Planned | Начальная политика | Ограничение |
+| Защита Планируется | Начальная политика | Ограничение |
 |---|---|---|
 | Автоматические snapshots проекта | Каждые 15 минут / 24 часа; часовые / 7 дней; дневные / 30 дней | Кандидат, не SLA; удалить дубликаты retention-классов |
 | Pre-risk snapshot | Перед массовой заменой, restore, миграцией | Только после квотной проверки; ограниченный срок, например 7 дней |
@@ -227,11 +227,11 @@ ZFS поддерживает full/incremental send, resumable streams и encrypt
 
 Отдельный файл: read-only snapshot/временный clone → проверка прав → preview → File API restore с ожидаемой текущей revision. Весь проект: эксклюзивный maintenance, восстановление в новый dataset, проверка и switch binding; destructive rollback не основной пользовательский путь, поскольку затрагивает новые файлы/историю. Копию состояния сессий выбирать явно, не откатывать все чаты неявно вместе с файлами.
 
-## 10. API Contracts Planned
+## 10. Контракты API — Планируется
 
 Это логические контракты, не окончательные HTTP endpoints. Все mutations требуют actor, operation ID/idempotency key, policy version, expected binding/epoch и audit correlation ID. Backend получает ID объектов; низкоуровневые dataset/path вычисляет доверенная сторона. Ошибки: `Unauthorized`, `Forbidden`, `NotFound` без утечки чужих ID, `LockConflict`, `StaleEpoch`, `RevisionConflict`, `QuotaExceeded`, `StorageUnavailable`, `IncompatibleState`, `PartialFailure`. Retry допустим по operation ID; сомнительный результат сначала проверяется через `GetOperation`.
 
-| Операция | Инициатор / исполнитель Planned | Вход → результат / инвариант |
+| Операция | Инициатор / исполнитель Планируется | Вход → результат / инвариант |
 |---|---|---|
 | CreateProjectStorage | Backend → локальный storage executor | Project ID, owner, policy → operation/binding; idempotent Provisioning→Ready |
 | SetStoragePolicy | Backend → executor | Binding version, quota/encryption policy → применённая версия; не пользовательский произвольный property |
@@ -257,7 +257,7 @@ Node Agent не выполняет `CreateDataset`, `Destroy`, `Snapshot`, не 
 
 Активы: файлы tenant, конфиги, session history, credentials, ключи, snapshots/backup, права и locks. Недоверенные стороны: браузер, содержимое проекта, harness/его subprocesses, архив состояния; Node может быть скомпрометирован. Backend, Storage Server и независимый backup control plane входят в доверенную базу. Компрометация Backend/storage root выходит за гарантию directory confinement; backup должен уменьшать ущерб.
 
-| Угроза | Контроль Planned | Остаточный риск / проверка |
+| Угроза | Контроль Планируется | Остаточный риск / проверка |
 |---|---|---|
 | `../`, абсолютный путь, encoded traversal | Object IDs, однократное декодирование/валидация, относительное разрешение от root handle, reject escape | Fuzz File API и checkpoint extraction |
 | Symlink, magiclink, TOCTOU, смена inode | Серверные directory FDs, `openat2` с ограничением resolve; операции относительно закреплённых FDs; повтор policy/epoch перед commit | Одного realpath+open недостаточно; проверить create/rename races |
@@ -298,7 +298,7 @@ Backend переводит область в `LOCKING`, закрывает admis
 
 ## 13. Отказоустойчивость и масштабирование
 
-| Сбой Planned | Поведение |
+| Сбой Планируется | Поведение |
 |---|---|
 | Node/network partition | Не выдавать конкурирующий writer до server fence; восстановление последнего committed state |
 | Storage Server недоступен | Новые операции и durable ACK запрещены; при NFS hard mount процессы могут зависнуть, Node прекращает запуск turn; не превращать I/O error в успех |
@@ -316,7 +316,7 @@ Observability: pool health/capacity/fragmentation, latency p95/p99 metadata и f
 
 ## 14. Диаграммы
 
-Редактируемые источники и встраивания размещены в [архитектурных представлениях](../../architecture.md): System Overview, запуск с ошибкой подготовки и концептуальная ER-модель. Class Diagram неприменима до реализации типов. Все элементы/связи на диаграммах помечены Planned. Mermaid sources являются единственными источниками; их render и поддержка `.mmd` в Obsidian проверяются отдельно от чтения текста.
+Редактируемые источники и встраивания размещены в [архитектурных представлениях](../../architecture.md): System Overview, запуск с ошибкой подготовки и концептуальная ER-модель. Основные представления теперь отражают реальный v0.1; прежние целевые схемы сохранены отдельно с суффиксом -planned. Диаграмма классов показывает реализованные Python-типы. Mermaid sources являются единственными источниками; их render и поддержка `.mmd` в Obsidian проверяются отдельно от чтения текста.
 
 ## 15. Решения, риски и вопросы до реализации
 
@@ -337,4 +337,4 @@ Observability: pool health/capacity/fragmentation, latency p95/p99 metadata и f
 | Выбор metadata DB и восстановление grants/epochs после disaster? | Без сериализации и fencing single-writer не доказан |
 | Политика utilities/plugins/credentials и egress? | Произвольный пользовательский код и возможные токены в native state |
 
-Ключевые технические риски: scope escape через aliases/TOCTOU, доверие NFS UID, ложный fencing после lease expiry, расхождение workspace/state, live-copy SQLite, задержки metadata gateway, рост snapshot history от бинарников, ENOSPC во время final save, компрометация production backup credentials, потеря encryption keys, несовместимость harness resume. До implementation approval необходимо согласовать границу доверия и выполнить проверочные эксперименты из [verification.md](../../verification.md); успешных нагрузочных или security испытаний сейчас нет.
+Ключевые технические риски: scope escape через aliases/TOCTOU, доверие NFS UID, ложный fencing после lease expiry, расхождение workspace/state, live-copy SQLite, задержки metadata gateway, рост snapshot history от бинарников, ENOSPC во время final save, компрометация production backup credentials, потеря encryption keys, несовместимость harness resume. Для промышленной реализации требуется согласовать границу доверия и выполнить оставшиеся эксперименты из [verification.md](../../verification.md). Подмножество проверок безопасности лабораторного прототипа уже выполнено — см. [отчёт](../../test-report.md); промышленные нагрузочные испытания не подтверждены.

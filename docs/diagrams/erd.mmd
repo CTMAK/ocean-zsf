@@ -1,59 +1,55 @@
 erDiagram
-  PROJECT_PLANNED ||--o| STORAGE_BINDING_PLANNED : "Planned current binding"
-  PROJECT_PLANNED ||--o{ SESSION_PLANNED : "Planned owns"
-  SESSION_PLANNED ||--o{ CHECKPOINT_GENERATION_PLANNED : "Planned preserves"
-  SESSION_PLANNED ||--o{ WORKSPACE_GRANT_PLANNED : "Planned authorizes"
-  NODE_PLANNED ||--o{ WORKSPACE_GRANT_PLANNED : "Planned receives"
-  NODE_PLANNED o|--o{ SESSION_PLANNED : "Planned active placement"
-  PROJECT_PLANNED {
-    uuid id PK
-    uuid owner_id
-    string lifecycle_status
-  }
-  STORAGE_BINDING_PLANNED {
-    uuid project_id PK,FK
-    string storage_server_id
-    string project_dataset_name
-    string project_dataset_guid
-    string state_dataset_name
-    string state_dataset_guid
-    bigint binding_version
-  }
-  SESSION_PLANNED {
-    uuid id PK
-    uuid project_id FK
-    uuid owner_id
-    string directory_id
-    string agent_type
-    string native_session_id
-    string harness_version
-    string image_digest
-    uuid committed_generation_id FK
-    bigint epoch
-    string status
-    uuid node_id FK
-  }
-  CHECKPOINT_GENERATION_PLANNED {
-    uuid id PK
-    uuid session_id FK
-    bigint epoch
-    string storage_ref
-    string manifest_hash
-    string consistency_level
-  }
-  WORKSPACE_GRANT_PLANNED {
-    uuid id PK
-    uuid session_id FK
-    uuid node_id FK
-    string root_object_ref
-    bigint binding_version
-    bigint epoch
-    string rights
-    datetime expires_at
-    string status
-  }
-  NODE_PLANNED {
-    uuid id PK
-    string identity
-    string status
-  }
+    projects ||..o{ sessions : "Логическая принадлежность"
+    projects ||..o{ snapshots : "Снимки проекта"
+    sessions ||..o{ grants : "Исторические grants"
+    sessions ||..o{ generations : "Immutable поколения"
+    grants ||..o| grant_operations : "Результат create с ID"
+    grants ||..o{ renew_operations : "Результаты renew с ID"
+    projects {
+        TEXT id PK
+        TEXT owner "NOT NULL"
+        TEXT status "NOT NULL"
+        TEXT binding "nullable JSON привязки datasets"
+        TEXT policy "NOT NULL JSON квот"
+    }
+    sessions {
+        TEXT id PK
+        TEXT project "NOT NULL логическая ссылка"
+        TEXT directory "NOT NULL scope"
+        TEXT native_id "NOT NULL"
+        TEXT agent "NOT NULL"
+        TEXT version "NOT NULL"
+        INTEGER epoch "NOT NULL"
+        TEXT generation "nullable ссылка на поколение"
+    }
+    grants {
+        TEXT id PK
+        TEXT session "NOT NULL логическая ссылка"
+        TEXT node "NOT NULL Node CN"
+        TEXT token_hash "NOT NULL SHA256"
+        REAL expires "NOT NULL срок UTC"
+        INTEGER active "NOT NULL"
+        TEXT phase "NOT NULL browser или agent"
+    }
+    generations {
+        TEXT id PK
+        TEXT session "NOT NULL логическая ссылка"
+        TEXT manifest "NOT NULL JSON"
+    }
+    snapshots {
+        TEXT id PK
+        TEXT project "NOT NULL логическая ссылка"
+        TEXT refs "NOT NULL JSON"
+    }
+    grant_operations {
+        TEXT id PK "operation_id create"
+        TEXT fingerprint "NOT NULL SHA256 data"
+        TEXT grant_id "NOT NULL логическая ссылка"
+        TEXT response "NOT NULL приватный JSON результата"
+    }
+    renew_operations {
+        TEXT id PK "operation_id renew"
+        TEXT fingerprint "NOT NULL SHA256 data"
+        TEXT grant_id "NOT NULL логическая ссылка"
+        REAL expires "NOT NULL исторический результат"
+    }

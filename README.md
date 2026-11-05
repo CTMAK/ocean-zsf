@@ -30,11 +30,16 @@ sudo zpool status oceanpool
 
 ## Документация и помощь
 
-- [Подготовительный контракт Backend, grants/lease/inventory/logs](docs/backend-preparation.md).
+Состояние на 05.11.2026: подготовка Backend реализована; основной runtime —
+Docker 9443. Podman 9444 остаётся отдельным trial того же worker, без fallback.
+Подробности новых RPC, проверок и ограничений — в документах ниже.
+
+- [Подготовительный контракт Backend: grants, lease, inventory и logs](docs/backend-preparation.md).
 
 - [Реализованный контракт и ограничения](docs/implementation.md).
 - [Установка и эксплуатация](docs/operations.md).
 - [Результаты испытаний](docs/test-report.md).
+- [Устойчивые grants и fencing](docs/mechanisms/grants.md).
 - [План рефакторинга после появления Backend](docs/backend-refactoring-plan.md).
 - [Целевая архитектура](docs/architecture/storage/ocean-zfs.md).
 - [Архитектурные представления](docs/architecture.md).
@@ -46,12 +51,11 @@ sudo zpool status oceanpool
 
 ## Git и участие
 
-Ветка `main` отслеживает `origin/main`, remote — `https://github.com/CTMAK/ocean-zsf.git`. Пользователь создал коммит `e547ac4` (`Ocean ZFS test server`). Агент не выполняет commit/push автоматически. После просмотра новых изменений:
+Ветка `main` отслеживает `origin/main`, remote — `https://github.com/CTMAK/ocean-zsf.git`.
+Подготовительный этап опубликован коммитом `ddf0958`; исторический пользовательский
+коммит `e547ac4` сохранён. Текущее состояние — [Git-обзор](docs/diagrams/git.md).
+Сведения о назначенном сопровождающем отсутствуют. Изменения проверяйте тестами
+и сопровождайте обновлением контрактов; commit/push выполняются по явному запросу.
 
-```bash
-git add .
-git commit -m "Document Backend integration and refactoring plan"
-git push -u origin main
-```
-
-Инфраструктурные изменения проверяйте на тестовых проектах; изменения архитектуры сопровождайте описанием границ доверия и восстановления.
+Инфраструктурные изменения проверяйте на отдельных fixtures; изменения архитектуры
+сопровождайте описанием границ доверия и восстановления.

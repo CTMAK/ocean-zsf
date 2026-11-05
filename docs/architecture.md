@@ -1,37 +1,96 @@
-# Архитектурные представления Ocean ZFS
+# Архитектура Ocean ZFS v0.1
 
-Overview, Sequence и ERD описывают **целевую архитектуру Planned**. Class Diagram отражает классы тестового v0.1. Фактический объём: [implementation.md](implementation.md). Решения и границы доверия: [Ocean ZFS](architecture/storage/ocean-zfs.md). Каждый Mermaid source хранится отдельно.
+Сверено с кодом на коммите `ddf0958`: Storage и подготовительные контракты
+реализованы; Backend **Планируется**. Новые RPC проверены на основном Docker
+Node 9443. Podman trial 9444 не обновлялся, его прежние испытания не подтверждают
+новый контракт. Границы локальных/VM-проверок: [отчёт](test-report.md).
 
-## 1. System Overview
+## 1. Обзор системы
 
-Рекомендуемый строгий доступ идёт через файловый модуль существующего Backend на Storage Server. NFS — сравниваемый вариант для доверенных Nodes, не параллельно обязательный транспорт.
+Service проверяет Backend либо scoped Node identity, сериализует допуск записей,
+grants и fencing. ControlClient обращается к отдельному root executor через
+Unix socket; файловые данные не проходят через будущий Backend.
 
 ![[Projects/Linux/Ocean/ocean-zfs/docs/diagrams/overview.mmd]]
 
 [Исходник Mermaid](diagrams/overview.mmd).
 
-## 2. Sequence Diagram
+## 2. Диаграмма последовательности
 
-Запуск в выбранной директории включает Directory Lock, проверку grant, state restore и editor save barrier. Ошибка подготовки не позволяет освободить Lock, пока старый writer не fenced.
+Grant и результат create фиксируются одной SQLite-транзакцией. Renewal состоит
+из Storage renew и Node lease_update; очистка staging допускается только после
+durable checkpoint ACK. Lock Backend — **Планируется**; server fencing уже действует.
 
 ![[Projects/Linux/Ocean/ocean-zfs/docs/diagrams/sequence.mmd]]
 
-[Исходник Mermaid](diagrams/sequence.mmd).
+[Исходник Mermaid](diagrams/sequence.mmd). [Механизм grants](mechanisms/grants.md).
 
-## 3. Class Diagram
+## 3. Диаграмма классов
 
-Классы Python v0.1: Server получает Service, Service владеет metadata connection и открытыми Tree/grant roots, использует ControlClient. Workspace использует HTTPS Client. Привилегированный ZFS executor работает отдельным процессом.
+Server агрегирует внедрённый Service; Service создаёт и закрывает Tree корней
+grants, использует внешний ControlClient. Workspace использует Client. Функции
+JSON-диагностики находятся в diagnostics.py; отдельного класса logger нет.
 
 ![[Projects/Linux/Ocean/ocean-zfs/docs/diagrams/classes.mmd]]
 
 [Исходник Mermaid](diagrams/classes.mmd).
 
-## 4. ER Diagram
+## 4. Диаграмма сущностей и связей
 
-Концептуальная модель метаданных Planned, не схема миграции выбранной СУБД. `native_session_id` nullable до запуска, `node_id` nullable вне active state; native ID не уникален глобально. WorkspaceGrant относится к одной Session и одному Node; Session может иметь много исторических grants/поколений, но только один текущий writer epoch. Ограничение уникального active owner и конфликтов предок/потомок обеспечивается транзакционной политикой Backend, не одним FK.
+Показаны семь реальных таблиц SQLite из Service.__init__. Пунктирные связи —
+логические ссылки, **SQL FOREIGN KEY не объявлены**. Связь sessions.generation
+с generations nullable и проверяется Service/CAS; epoch хранится в sessions,
+не в grants. Текстовые PK не имеют явного NOT NULL в DDL SQLite; допустимые
+идентификаторы обеспечивает Service. Дополнительных UNIQUE constraints нет.
 
 ![[Projects/Linux/Ocean/ocean-zfs/docs/diagrams/erd.mmd]]
 
-[Исходник Mermaid](diagrams/erd.mmd).
+[Исходник Mermaid](diagrams/erd.mmd). binding, policy, manifest, refs и response
+сериализованы в JSON. grants содержит hash token; grant_operations временно
+содержит приватный recoverable результат. Реальный token на схеме не показан.
+
+## Решения и границы доверия
+
+- Backend CN имеет административную роль; Node не получает этот certificate.
+- Scope/Node CN/token, текущий epoch, TTL и writer phase проверяются Storage.
+- Общий RLock обеспечивает барьер старых RPC перед revoke ACK; нет обещания
+  общей транзакции SQLite и файловой системы либо распределённой транзакции Node.
+- SQLite WAL/FULL и fsync generations не заменяют независимый backup/HA.
+- Restart Storage отзывает grants. Tombstones не позволяют повтору create
+  воскресить прежний доступ; Node сохраняет staging при неизвестном исходе.
+- Будущая миграция metadata и смена транспорта описаны отдельно и **Планируются**.
+
+[Фактический контракт](implementation.md), [подготовка Backend](backend-preparation.md),
+[план рефакторинга](backend-refactoring-plan.md), [целевая архитектура](architecture/storage/ocean-zfs.md).
+
+## Сохранённые целевые представления — Планируется
+
+Прежние источники сохранены отдельно; это концепции, а не состояние установленного
+стенда. Приватные пространства имён, полный интерактивный цикл и независимая
+репликация из этих схем **Планируются**.
+
+![[Projects/Linux/Ocean/ocean-zfs/docs/diagrams/overview-planned.mmd]]
+
+[Целевой обзор](diagrams/overview-planned.mmd).
+
+![[Projects/Linux/Ocean/ocean-zfs/docs/diagrams/sequence-planned.mmd]]
+
+[Целевая последовательность](diagrams/sequence-planned.mmd).
+
+Концептуальная модель метаданных — Планируется, не схема миграции выбранной СУБД. `native_session_id` nullable до запуска, `node_id` nullable вне active state; native ID не уникален глобально. WorkspaceGrant относится к одной Session и одному Node; Session может иметь много исторических grants/поколений, но только один текущий writer epoch. Ограничение уникального active owner и конфликтов предок/потомок обеспечивается транзакционной политикой Backend, не одним FK.
+
+![[Projects/Linux/Ocean/ocean-zfs/docs/diagrams/erd-planned.mmd]]
+
+[Исходник Mermaid](diagrams/erd-planned.mmd).
 
 `Project` имеет ровно одну актуальную `StorageBinding` после Provisioning; в промежуточных/ошибочных состояниях привязка может отсутствовать. `committed_generation_id` nullable и проверяется как поколение именно данной Session через составной FK/transaction constraint при реализации. `directory_id` — ссылка на логическую идентичность каталога в файловой системе, не FK на несуществующую таблицу. `CheckpointGeneration` immutable после публикации. Owner/User — внешняя для этой подсистемы сущность Backend; её существующая схема неизвестна.
+
+## Эксплуатация и сопровождение
+
+JSON diagnostics содержат UTC timestamp, level, service, event, duration_ms,
+code и применимые IDs. trace_id связывает сценарий, operation_id — конкретную
+операцию. Ни журналы, ни inventory не заменяют durable intents и fencing ACK.
+
+[Эксплуатация](operations.md), [проверки](test-report.md), [Git](diagrams/git.md).
+Рендеринг Mermaid и отображение .mmd-встраиваний в Obsidian не подтверждены;
+текстовая публикация и проверка объявлений не равны рендерингу.

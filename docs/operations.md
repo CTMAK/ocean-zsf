@@ -46,7 +46,7 @@ Grant response содержит token: применять `umask 077`, сохр�
 
 Snapshot timer: каждые 15 минут, только idle проекты, последние 96 собственных снимков. Запуск сейчас: `sudo systemctl start ocean-zfs-snapshots.service`. Проверять логи skips/retention failures; это не SLA. Baseline/pre-risk/backup snapshots управляются отдельно.
 
-## Backup
+## Резервное копирование
 
 После отзыва всех grants на Storage Server:
 
@@ -74,3 +74,15 @@ sudo python3 -m ocean_zfs.verify_backup \
 Один виртуальный диск 32 GiB без избыточности. Proxmox сообщил thin provisioning overcommit; контролировать ёмкость гипервизора отдельно от guest. NFS/SMB exports не включены.
 
 Smoke datasets/read-only clones удерживают историю: удалять после проверки origin/dependencies. API не использует force или recursive clone destroy. Purge требует soft delete, отсутствия grants, точного ID confirmation и не подтверждает backup/key erasure.
+
+## Подготовительный контракт Backend — 05.11.2026
+
+Новые операции и условия совместимости: [backend-preparation.md](backend-preparation.md).
+Основной Node — Docker 9443; установленный Podman trial 9444 в этом этапе не
+обновлялся. Перед обновлением служб нужны отсутствие активных grants и нормальное
+завершение рабочих сессий; диагностические staging и retained containers не удалять.
+
+JSON-диагностика: journalctl -u ocean-zfs -o cat либо
+journalctl -u ocean-node-agent -o cat. Логи не содержат tokens/payload и не заменяют
+журналы операций. При неизвестном исходе записи сохранить staging, сверить ACK и
+текущее состояние; timeout не доказывает неуспех и не разрешает снять lock.

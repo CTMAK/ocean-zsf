@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render local Git metadata as PNG. Git operations are strictly read-only."""
+"""Сформировать PNG локальных Git-метаданных. Git работает только на чтение."""
 from __future__ import annotations
 import argparse
 import os
@@ -19,7 +19,7 @@ def git(cwd, *args, optional=False):
                                 cwd=cwd, env=env, stdout=subprocess.PIPE,
                                 stderr=subprocess.PIPE, check=False)
     except FileNotFoundError as exc:
-        raise GitError('Git is missing. Install Git and retry.') from exc
+        raise GitError('Git отсутствует. Установите Git и повторите запуск.') from exc
     if result.returncode and not optional:
         raise GitError(result.stderr.decode('utf-8', 'replace').strip())
     return result.stdout if result.returncode == 0 else b''
@@ -74,6 +74,10 @@ def collect(root, limit, output):
     for line in raw.splitlines():
         oid, peeled, name = map(decode, line.split(b'\0'))
         label = name.removeprefix('refs/')
+        for prefix, title in [('heads/', 'Ветка: '), ('remotes/', 'Удалённая ссылка: '), ('tags/', 'Тег: ')]:
+            if label.startswith(prefix):
+                label = title + label[len(prefix):]
+                break
         target = peeled or oid
         refs.setdefault(target, []).append(label)
         all_refs.append((target, label))
@@ -127,7 +131,7 @@ def render(data, output):
     try:
         from PIL import Image, ImageDraw, ImageFont
     except ImportError as exc:
-        raise GitError('Pillow is missing. Run: python -m pip install -r '
+        raise GitError('Pillow отсутствует. Выполните: python -m pip install -r '
                        'docs/scripts/requirements-git-visualization.txt') from exc
     font = None
     for candidate in ['DejaVuSans.ttf', '/usr/share/fonts/google-noto-vf/NotoSans[wght].ttf',
@@ -156,14 +160,16 @@ def render(data, output):
     max_lane = max(lanes.values(), default=0)
     text_x = 65 + 32 * (max_lane + 1)
     width = max(1200, text_x + 920)
-    lines = ['Git Repository Overview', 'Git Status',
-             f"Branch: {data['branch'] or ('detached HEAD' if data['head'] else 'unborn')}",
-             f"HEAD: {data['head'][:12] or 'no commits'}",
-             f"Upstream: {data['upstream'] or 'none'}   Ahead/Behind: {data['divergence']}",
-             '   '.join(f'{k.title()}: {v}' for k, v in data['status'].items()),
-             f"Shallow: {'yes' if data['shallow'] else 'no'} | Local metadata only; no network",
-             'Status categories may overlap; conflicts counted separately. Output PNG excluded.',
-             'Git Graph — newest first; lines connect commits to parents']
+    status_labels = dict(staged='В индексе', modified='Изменено', untracked='Не отслеживается',
+                         deleted='Удалено', renamed='Переименовано', conflicts='Конфликты')
+    lines = ['Обзор Git-репозитория', 'Состояние Git',
+             f"Ветка: {data['branch'] or ('HEAD вне ветки' if data['head'] else 'без коммитов')}",
+             f"HEAD: {data['head'][:12] or 'нет коммитов'}",
+             f"Отслеживаемая ветка: {data['upstream'] or 'нет'}   Впереди/позади: {data['divergence']}",
+             '   '.join(f'{status_labels[k]}: {v}' for k, v in data['status'].items()),
+             f"Неполная история: {'да' if data['shallow'] else 'нет'} | Только локальные метаданные; без сети",
+             'Категории могут пересекаться; конфликты учитываются отдельно. Итоговый PNG исключён.',
+             'Граф Git — новые коммиты сверху; линии ведут к родительским коммитам']
     rows = []
     y = len(lines) * 26 + 35
     for c in commits:
@@ -175,17 +181,17 @@ def render(data, output):
         y += max(60, len(wrapped) * 23 + 20)
     visible = set(lanes)
     omitted_refs = [f'{label} @ {oid[:8]}' for oid, label in data['refs'] if oid not in visible]
-    footer = ['Boundary: dashed stubs = parent outside selected history (limit/shallow).']
+    footer = ['Пунктир: родительский коммит за пределами выбранной истории (лимит или неполная история).']
     if not commits:
-        footer.append('Empty repository — no commits.')
+        footer.append('Пустой репозиторий — нет коммитов.')
     if omitted_refs:
-        footer.append('Refs outside displayed commits:')
+        footer.append('Ссылки за пределами показанных коммитов:')
         for label in omitted_refs:
             footer.extend(wrap(label, width - 60))
     height = y + 55 + 24 * len(footer)
     # Bound allocation rather than risk exhausting memory on huge histories.
     if width * height > 100_000_000:
-        raise GitError('Image exceeds 100 megapixels. Reduce --max-commits.')
+        raise GitError('Изображение превышает 100 мегапикселей. Уменьшите --max-commits.')
     img = Image.new('RGB', (width, height), '#0f172a')
     draw = ImageDraw.Draw(img)
     palette = ['#38bdf8', '#a78bfa', '#34d399', '#fbbf24', '#fb7185', '#f97316']
@@ -216,9 +222,9 @@ def render(data, output):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--repo', type=Path, help='Repository directory (default: script location, then cwd)')
+    parser.add_argument('--repo', type=Path, help='Каталог репозитория; по умолчанию расположение скрипта, затем cwd')
     parser.add_argument('--max-commits', type=int, default=100)
-    parser.add_argument('--output', type=Path, help='PNG path, relative to repo root unless absolute')
+    parser.add_argument('--output', type=Path, help='Путь PNG: абсолютный либо относительно корня репозитория')
     args = parser.parse_args()
     if not 1 <= args.max_commits <= 5000:
         parser.error('--max-commits must be between 1 and 5000')
@@ -228,23 +234,23 @@ def main():
         if not root_raw and args.repo is None:
             root_raw = git(Path.cwd(), 'rev-parse', '--show-toplevel', optional=True)
         if not root_raw:
-            raise GitError('Not a Git working-tree repository. No diagram generated.')
+            raise GitError('Рабочая папка не является Git-репозиторием. Диаграмма не создана.')
         root = Path(decode(root_raw).strip())
         output = args.output or Path('docs/diagrams/generated/git-overview.png')
         if not output.is_absolute():
             output = root / output
         if output.suffix.lower() != '.png':
-            raise GitError('--output must have .png extension.')
+            raise GitError('--output должен иметь расширение .png.')
         if output.exists() and (output.is_symlink() or not output.is_file()):
-            raise GitError('Output must be a regular PNG file, not a symlink/directory.')
+            raise GitError('Результат должен быть обычным PNG-файлом, а не ссылкой или каталогом.')
         if '.git' in output.resolve().parts:
-            raise GitError('Output must not be inside .git.')
+            raise GitError('Результат нельзя сохранять внутри .git.')
         data = collect(root, args.max_commits, output)
         render(data, output)
-        print(f'PNG: {output} ({output.stat().st_size} bytes)')
-        print('Status: ' + ', '.join(f'{k}={v}' for k, v in data['status'].items()))
+        print(f'PNG: {output} ({output.stat().st_size} байт)')
+        print('Состояние: ' + ', '.join(f'{k}={v}' for k, v in data['status'].items()))
     except (GitError, OSError, ValueError) as exc:
-        print(f'Git visualization: {exc}', file=sys.stderr)
+        print(f'Визуализация Git: {exc}', file=sys.stderr)
         return 1
     return 0
 

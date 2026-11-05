@@ -4,7 +4,7 @@
 Основной runtime — Docker 9443; Podman trial 9444 не обновлялся и не является
 вторым worker. Автоматического fallback нет.
 
-## Trace и безопасные журналы
+## Трассировка и безопасные журналы
 
 Необязательный `trace_id` — канонический UUID в верхнем уровне обоих RPC
 конвертов v1. Старые запросы без поля поддерживаются. Trace объединяет сценарий;
@@ -106,7 +106,7 @@ Crash Node между local save и Done оставляет Pending/OutcomeUnkno
 после restart может вернуть исторический ACK; это не reauthorization.
 Heartbeat и inventory не продлевают доступ и не освобождают locks.
 
-## Авторизованный inventory
+## Авторизованная инвентаризация
 
 GET /v1/inventory требует ту же mTLS Backend CN, что ready и RPC. Возвращает
 только собственные registry records: session/grant/epoch, state, generation,

@@ -1,13 +1,22 @@
-# Git Repository Overview
+# История и состояние Git
 
-Ветка main отслеживает origin/main. В локальной истории есть пользовательский коммит e547ac4 (Ocean ZFS test server). PNG показывает фактические локальные refs и состояние рабочей папки; сетевой fetch автоматически не выполняется. Commit/push выполняет пользователь.
+Репозиторий `ocean-zsf`, ветка `main` отслеживает `origin/main`.
+05.11.2026 подготовительный этап Backend опубликован коммитом `ddf0958`.
+Предыдущее отсутствие Git в ранних запусках не описывает текущий checkout.
 
-![Git Repository Overview](generated/git-overview.png)
+![Обзор Git-репозитория](generated/git-overview.png)
 
-Для обновления из корня репозитория:
+PNG показывает реальные локальные refs, историю и изменения рабочей папки на
+момент генерации. Входы читаются без fetch/pull; свежесть remote refs ограничена
+последней отдельной синхронизацией Git. Новые изменения документации в этой
+актуализации не коммитятся автоматически.
+
+Обновление из корня проекта:
 
 ```bash
-python docs/scripts/render_git_overview.py
+python3 docs/scripts/render_git_overview.py
 ```
 
-[Исходник генератора](../scripts/render_git_overview.py) · [Зависимость](../scripts/requirements-git-visualization.txt)
+[Генератор](../scripts/render_git_overview.py) ·
+[Зависимость Pillow](../scripts/requirements-git-visualization.txt).
+PNG проверяется по ненулевому размеру и декодированию; это не проверка Mermaid.

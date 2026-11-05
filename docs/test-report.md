@@ -13,7 +13,7 @@
 | Ocean-agent-worker, 192.168.1.92 | Docker, Python storage client, python3-fusepy/libfuse2, fuse3; full Node Agent отсутствует |
 | Контейнер | python:3.12-slim, проверенный digest sha256:b18b261e1b4974b4f321451ad5251ded85abb22c2b8b262da527dda1d031ab30 |
 
-## Локальные regression tests
+## Локальные регрессионные проверки
 
 `python3 -W error::ResourceWarning -m unittest discover -v`: **25 PASS**. Проверены CAS revisions, traversal/symlink/hardlink/special-file denial, overlapping locks, sibling prefix, node certificate/token binding, writer phase, revoked/expired grants, restart invalidation, single authority flock, pinned config allowlist, checkpoint CAS/idempotency/orphan reconciliation/tamper, soft delete preconditions, ENOSPC до replace, metadata backup quiesce и отказ операций при отсутствующем dataset mount (без fallback на системный диск).
 
@@ -37,7 +37,7 @@
 
 Финальный retained fixture: `smoke-d4b38238ec5d`, session `24964bd1-c987-46e0-af91-85ffbf5a9a21`, snapshot `c8c7e558-b4ed-4039-bd27-204a25e6683c`. Предыдущие smoke datasets/read-only clones оставлены для осмотра и занимают место; это не пользовательские проекты.
 
-## Backup, restore и restart
+## Резервное копирование, restore и restart
 
 Backup UUID `20261104-0000-4000-8000-000000000001`:
 
@@ -52,7 +52,7 @@ Backup UUID `20261104-0000-4000-8000-000000000001`:
 
 ## Границы результата
 
-Нет испытаний реальных Codex/Claude/DeepSeek, npm/pip со ссылками, больших файлов, long-running load, нескольких физических storage hosts, сетевого partition под write load, независимой площадки и HA. Прототип нельзя считать реализацией всех Planned возможностей исходной архитектуры.
+Нет испытаний реальных Codex/Claude/DeepSeek, npm/pip со ссылками, больших файлов, long-running load, нескольких физических storage hosts, сетевого partition под write load, независимой площадки и HA. Прототип нельзя считать реализацией всех Планируется возможностей исходной архитектуры.
 
 Временные Backend credentials удалены с worker после проверки, постоянная административная копия остаётся только на Storage Server. Node certificate сохранён; отсутствие контейнеров и FUSE mounts после теста проверено. Secrets не помещались в репозиторий/Obsidian.
 
@@ -101,3 +101,23 @@ node-test-314d62635a10. Повтор runner создаёт собственну�
 Same-container resume, реальные harness и интерактивный writer barrier,
 recovery-import, production credential protection/retention, Backend DB/locks
 и scheduler остаются открытыми. Commit/push не выполнялись.
+
+## Актуализация архитектуры после публикации подготовительного этапа
+
+Сверены текущие Python-типы, SQL DDL, API, deployment и новые grant/lease/inventory
+механизмы. Архитектура отделяет уже реализованный прототип от Backend и целевых
+изменений «Планируется». Исторические испытания не объявлены повторно выполненными.
+В этом запуске документации службы и VM не изменялись, runtime не мигрировал.
+
+Проверены локальные ссылки и единые источники диаграмм, соответствие полей ERD
+реальным SQLite-таблицам и отсутствие вымышленных SQL FK. Русские подписи Git PNG
+сохраняют исходные имена refs, авторов и сообщения коммитов. PNG сгенерированы,
+имеют ненулевой размер и декодируются Pillow. Локальная среда не содержит
+Mermaid CLI/парсера: автоматический разбор и рендеринг Mermaid не подтверждены.
+Поддержка .mmd-встраиваний интерфейсом Obsidian не проверялась; формат сохранён.
+
+Публикация документации выполняется через MCP в существующие
+Projects/Linux/Ocean/ocean-zfs/ и Projects/Linux/Ocean/ocean-node-agent/.
+Фактическая полнота подтверждается обратным чтением текста и PNG; локальная
+точка синхронизации сохраняется только после проверки всего набора публикации.
+Новые изменения документации в этом запуске не коммитятся автоматически.

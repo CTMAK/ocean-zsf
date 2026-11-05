@@ -1,36 +1,40 @@
 sequenceDiagram
-  participant U as Frontend · Planned
-  participant B as Backend и locks · Planned
-  participant S as File Service и ZFS · Planned
-  participant N as Node Agent · Planned
-  participant C as Session container · Planned
-  U->>B: Planned: start session in Backend/API
-  B->>B: Planned: authorize, atomically lock and claim epoch
-  B->>S: Planned: pin directory identity and issue scoped grant
-  S-->>B: Planned: grant and committed state ref
-  B->>N: Planned: prepare session with grant and epoch
-  N->>S: Planned: read state generation, scoped mount handshake
-  S-->>N: Planned: validated scope and generation
-  alt Planned: preparation succeeds
-    N->>C: Planned: create private mounts and restore native state
-    N-->>B: Planned: ready
-    B->>U: Planned: LOCKING, flush tracked editor saves
-    U->>B: Planned: save with expected revision
-    B->>S: Planned: persist saves and establish writer barrier
-    S-->>B: Planned: durable save barrier
-    B->>N: Planned: permit agent writer phase
-    N->>C: Planned: execute turn
-    C-->>N: Planned: turn result
-    N->>C: Planned: stop all workspace writers
-    N->>S: Planned: flush and commit checkpoint generation
-    S-->>B: Planned: durable generation ready
-    B->>B: Planned: CAS current generation and update revisions
-    B->>U: Planned: reload files then permit editor writes
-  else Planned: preparation fails
-    N-->>B: Planned: error with operation ID
-    B->>S: Planned: revoke epoch and drain admitted writes
-    S-->>B: Planned: fence confirmed
-    B->>N: Planned: stop and cleanup mounts and staging
-    B->>B: Planned: release lock only after fence
-    B-->>U: Planned: failed or RecoveryRequired if fence uncertain
-  end
+    participant A as Доверенный Backend-клиент или runner
+    participant S as Storage Service
+    participant D as SQLite WAL/FULL
+    participant N as Node Agent
+    A->>S: grant.create с data.operation_id и неизменным payload
+    S->>S: Проверить права, scope и конфликт grants
+    S->>D: Одна транзакция: session epoch, grant, grant_operations
+    D-->>S: COMMIT
+    S-->>A: grant_id, token, epoch, expires_at, generation
+    opt Ответ потерян или проигнорирован
+        A->>S: Тот же create либо grant.result(operation_id)
+        alt Grant активен в текущем процессе
+            S-->>A: Исторический результат без нового grant
+        else Grant отозван, истёк либо Storage перезапущен
+            S-->>A: GrantUnavailable; writer не оживает
+        end
+    end
+    A->>N: session.prepare и session.start
+    opt Продление до прежнего deadline
+        A->>S: grant.renew с session/grant/epoch и ID
+        S->>D: Атомарно обновить expires и renew_operations
+        S-->>A: Исторический expires_at при повторе
+        A->>N: session.lease_update с data={}
+        N->>S: grant.lease со scoped Node credentials
+        S-->>N: Binding и remaining_seconds
+        N->>N: Проверить прежний deadline и сохранить новый
+        N-->>A: ACK либо ошибка с сохранением staging
+    end
+    A->>N: quiesce, checkpoint после test-v1 turn
+    N->>S: checkpoint.commit с generation и CAS
+    S->>S: fsync файлов и каталогов; atomic rename поколения
+    S->>D: Зафиксировать manifest и current generation
+    S-->>N: durable=true и generation
+    N-->>A: Saved
+    A->>N: finish подтверждённого поколения
+    N-->>A: Cleanup ACK
+    A->>S: grant.revoke
+    S->>D: active=0; очистить recoverable результат
+    S-->>A: fenced=true после барьера старых RPC

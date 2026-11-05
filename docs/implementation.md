@@ -50,7 +50,7 @@ State: `<session UUID>/generations/<generation UUID>/native-state/`, manifest с
 
 Write content — base64, ordinary Unix mode optional. Ревизия — SHA-256 содержимого; atomic replace/fsync до ACK. Rename с заменой файла требует expected_target_revision. Directory replacement не поддерживается. Rename/remove топологии, пересекающей grant, запрещены.
 
-## Scoped mount и writer phase
+## Ограниченный mount и фазы записи
 
 `python3 -m ocean_zfs.mount --config <private mount.json> <mountpoint>` работает на worker foreground. Config: Client URL/cert/key/CA, token, grant_id; mode 0600. Будущий Node Agent управляет lifetime/cgroup. Docker получает bind только FUSE mount выбранной папки.
 
@@ -64,7 +64,7 @@ Directory Lock охватывает пересекающиеся папки, о�
 - До 16 MiB на файл/checkpoint. Streaming больших Office/binaries отсутствует. Npm/pip workloads с symlinks не подтверждены.
 - Python stdlib HTTP server — для закрытого стенда; нет production DoS-hardening, security audit, load testing.
 - Нет запуска настоящих Codex/Claude/DeepSeek: проверены Python, Git, синтетические JSONL/SQLite. Harness adapters/credentials/resume конкретных версий — отдельная интеграция.
-- Clone read-only позволяет проверять/вручную восстанавливать файлы. Автоматическое переключение live dataset, transfer между storage hosts и UI file history остаются Planned.
+- Clone read-only позволяет проверять/вручную восстанавливать файлы. Автоматическое переключение live dataset, transfer между storage hosts и UI file history остаются Планируется.
 - Scheduler: idle проекты, последние 96 собственных snapshots. Active grants/holds/clones могут нарушать лимит/RPO. Backup snapshots не затрагиваются. GC generations/orphans и внешняя retention не реализованы.
 - Backup: full raw streams + metadata + hashes, без keys. Нет автоматической incremental replication. Purge удаляет live datasets, но не backup и не keys. Нет production HA и независимой физической backup-площадки.
 

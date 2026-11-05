@@ -6,6 +6,9 @@ classDiagram
   class Service {
     +request()
     +create_grant()
+    +grant_result()
+    +expire()
+    +revoke()
     +checkpoint()
     +prepare_backup()
     +close()
@@ -33,9 +36,9 @@ classDiagram
   class Client {
     +call()
   }
-  Server --> Service : injected
-  Service "1" *-- "0..*" Tree : grant roots
-  Service --> ControlClient : local control RPC
-  ControlClient ..> ZFS : Unix socket process boundary
-  Workspace --> Client : scoped HTTPS calls
-  Client ..> Server : mTLS network boundary
+  Server --> Service : Внедрённый Service
+  Service "1" *-- "0..*" Tree : Владеет корнями grants
+  Service --> ControlClient : Локальный управляющий RPC
+  ControlClient ..> ZFS : Граница процессов через Unix socket
+  Workspace --> Client : Scoped HTTPS вызовы
+  Client ..> Server : Сетевая граница mTLS
