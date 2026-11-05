@@ -37,7 +37,9 @@ State: `<session UUID>/generations/<generation UUID>/native-state/`, manifest с
 | Backend | `project.create` | project_id, owner_id, quotas: live/total/state |
 | Backend | `project.delete/undelete/purge` | Для purge confirmation=project_id, сначала soft delete |
 | Backend | `file.read/list/stat/write/mkdir/remove/rename/chmod/utimens` | project_id, относительный path; write требует expected_revision (null для нового) |
-| Backend | `grant.create` | project_id, directory, session_id, node_cn; новая сессия: native_session_id, agent_type, harness_version; optional config_paths, ttl_seconds 1..3600, default 300 |
+| Backend | `grant.create` | project_id, directory, session_id, node_cn; новая сессия: native_session_id, agent_type, harness_version; optional config_paths, operation_id, ttl_seconds 1..3600, default 300 |
+| Backend | `grant.result` | operation_id; только результат активного create |
+| Node | `grant.lease` | grant_id/token; session/epoch/expiry/remaining_seconds |
 | Backend | `grant.phase/renew/revoke` | grant_id; browser/agent phase; revoke ACK — server fence |
 | Node | `workspace.*` файловые операции | grant_id, относительный path, Bearer token |
 | Node | `grant.config` | Pinned allowlist explicit `.agents` files |
@@ -65,3 +67,12 @@ Directory Lock охватывает пересекающиеся папки, о�
 - Clone read-only позволяет проверять/вручную восстанавливать файлы. Автоматическое переключение live dataset, transfer между storage hosts и UI file history остаются Planned.
 - Scheduler: idle проекты, последние 96 собственных snapshots. Active grants/holds/clones могут нарушать лимит/RPO. Backup snapshots не затрагиваются. GC generations/orphans и внешняя retention не реализованы.
 - Backup: full raw streams + metadata + hashes, без keys. Нет автоматической incremental replication. Purge удаляет live datasets, но не backup и не keys. Нет production HA и независимой физической backup-площадки.
+
+## Подготовительный этап Backend — 05.11.2026
+
+Добавлены grant.create с data.operation_id, Backend-only grant.result,
+идемпотентный grant.renew с session/epoch/operation_id и scoped grant.lease.
+JSON diagnostics и необязательный trace_id совместимы с прежними RPC.
+Новые таблицы grant_operations/renew_operations не являются общим RPC journal.
+Recoverable token временно хранится в приватном результате операции; grants
+по-прежнему содержит hash. Подробности: [подготовительный контракт](backend-preparation.md).

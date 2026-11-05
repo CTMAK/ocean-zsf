@@ -30,6 +30,8 @@ sudo zpool status oceanpool
 
 ## Документация и помощь
 
+- [Подготовительный контракт Backend, grants/lease/inventory/logs](docs/backend-preparation.md).
+
 - [Реализованный контракт и ограничения](docs/implementation.md).
 - [Установка и эксплуатация](docs/operations.md).
 - [Результаты испытаний](docs/test-report.md).

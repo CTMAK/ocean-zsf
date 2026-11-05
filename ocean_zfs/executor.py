@@ -17,6 +17,7 @@ import struct
 import subprocess
 from pathlib import Path
 
+from .diagnostics import configure, emit
 from .errors import StorageError, require
 
 IDENTIFIER = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
@@ -422,9 +423,7 @@ class ControlHandler(socketserver.StreamRequestHandler):
                 }
             }
         except Exception:
-            import logging
-
-            logging.exception("ZFS executor operation failed")
+            emit("executor.failed", level="ERROR", code="ControlFailure", outcome_known=False)
             result = {
                 "error": {
                     "code": "ControlFailure",
@@ -445,6 +444,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", required=True)
     args = parser.parse_args()
+    configure()
     config_path = Path(args.config)
     info = config_path.stat()
     require(

@@ -6,11 +6,11 @@ Active grants приводят к пропуску проекта. Clones и hol
 
 import argparse
 import json
-import logging
 import os
 import uuid
 from pathlib import Path
 
+from .diagnostics import configure, emit
 from .client import Client
 from .errors import StorageError
 
@@ -28,7 +28,7 @@ def main():
     args = parser.parse_args()
     if args.retain < 1:
         parser.error("retain must be positive")
-    logging.basicConfig(level=logging.INFO)
+    configure()
     client = Client(**json.loads(Path(args.config).read_text()))
     state_path = Path(args.state)
     state_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -44,13 +44,7 @@ def main():
             )
         except StorageError as error:
             if error.code == "LockConflict":
-                logging.info(
-                    (
-                        "Skip active project %s; no snapshot RPO guarantee "
-                        "while active"
-                    ),
-                    project_id,
-                )
+                emit("snapshot.skipped", project_id=project_id, code="LockConflict")
                 continue
             raise
         history = state.setdefault(project_id, [])
@@ -64,18 +58,11 @@ def main():
                     snapshot_id=old,
                     confirmation=old,
                 )
-            except StorageError:
-                logging.exception(
-                    "Retention blocked (clone/hold or control failure) for %s",
-                    project_id,
-                )
+            except StorageError as error:
+                emit("snapshot.retention_blocked", level="ERROR", project_id=project_id, code=error.code)
                 break
             history.pop(0)
-        logging.info(
-            "Snapshot created for %s; managed retained count %s",
-            project_id,
-            len(history),
-        )
+        emit("snapshot.created", project_id=project_id)
     temporary = state_path.with_suffix(".json.tmp")
     with open(temporary, "w") as stream:
         json.dump(state, stream, indent=2)

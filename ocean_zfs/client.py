@@ -23,13 +23,19 @@ class Client:
         self.context.minimum_version = ssl.TLSVersion.TLSv1_3
         self.context.load_cert_chain(cert, key)
 
-    def call(self, operation, **data):
+    def call(self, operation, *, trace_id=None, **data):
         """Выполнить RPC и преобразовать HTTP-отказ в StorageError.
 
         Token передаётся в Authorization, а не в URL или JSON body.
         Сетевые и TLS-ошибки не маскируются под успешный storage result.
         """
-        body = json.dumps({"operation": operation, "data": data}).encode()
+        payload = {"operation": operation, "data": data}
+        trace_id = trace_id or getattr(self, "trace_id", None)
+        if trace_id is not None:
+            payload["trace_id"] = trace_id
+        if getattr(self, "rpc_operation_id", None) is not None:
+            payload["operation_id"] = self.rpc_operation_id
+        body = json.dumps(payload).encode()
         request = urllib.request.Request(
             self.url + "/v1/rpc", body, {"Content-Type": "application/json"}
         )

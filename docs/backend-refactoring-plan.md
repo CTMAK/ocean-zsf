@@ -131,3 +131,11 @@ Contract/regression tests дополняются сценариями: Backend r
 6. Кто владеет key escrow, внешним backup и разрешением на окончательное удаление?
 
 Порядок реализации после согласования: контракт и baseline → структурный рефакторинг → metadata ownership/migration → решение о транспорте → измеренные оптимизации → lifecycle/failure tests → ограниченное включение через Backend. HA и новые физические storage hosts проектируются отдельно при подтверждённой потребности.
+
+## Уточнение 05.11.2026 — ограниченная подготовка выполнена
+
+До общего рефакторинга отдельно реализованы grant.create/result idempotency,
+согласованный lease update, Node inventory и JSON diagnostics. См.
+[подготовительный контракт](backend-preparation.md) и [новые проверки](test-report.md).
+Это не выполнение разделов миграции metadata, декомпозиции Service, смены
+транспорта или внедрения Backend; остальной план сохраняет статус Planned.

@@ -13,6 +13,7 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from .diagnostics import configure, emit
 from .errors import StorageError
 from .executor import ControlClient
 from .service import Service
@@ -28,7 +29,7 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         # Headers и body могут содержать token или файлы пользователя.
         """Логировать статус, не записывая headers, token и body."""
-        logging.info("http status=%s", args[1] if len(args) > 1 else "unknown")
+        pass
 
     def respond(self, status, body):
         """Отправить JSON response без кэширования и закрыть соединение."""
@@ -85,7 +86,7 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 token = ""
             result = self.server.service.request(
-                names[0], payload["operation"], payload.get("data", {}), token
+                names[0], payload["operation"], payload.get("data", {}), token, payload.get("trace_id"), payload.get("operation_id")
             )
             self.respond(200, {"result": result})
         except StorageError as error:
@@ -129,7 +130,7 @@ class Handler(BaseHTTPRequestHandler):
                 },
             )
         except Exception:
-            logging.exception("Storage request failed")
+            emit("transport.failed", level="ERROR", code="InternalError", outcome_known=False)
             self.respond(
                 500,
                 {
@@ -152,6 +153,9 @@ class Server(ThreadingHTTPServer):
         self.service, self.tls = service, tls
         self.slots = threading.BoundedSemaphore(16)
         super().__init__(address, Handler)
+
+    def handle_error(self, request, client_address):
+        emit("transport.failed", level="ERROR", code="TransportError", outcome_known=False)
 
     def get_request(self):
         """Принять соединение с timeout и выполнить TLS handshake."""
@@ -186,9 +190,7 @@ def main():
     parser.add_argument("--config", required=True)
     args = parser.parse_args()
     config = json.loads(Path(args.config).read_text())
-    logging.basicConfig(
-        level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s"
-    )
+    configure()
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     context.minimum_version = ssl.TLSVersion.TLSv1_3
     context.load_cert_chain(config["tls_cert"], config["tls_key"])

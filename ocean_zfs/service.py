@@ -20,6 +20,7 @@ import uuid
 from contextlib import closing
 from pathlib import Path
 
+from .diagnostics import context, emit
 from .errors import StorageError, require
 from .executor import identifier
 from .files import MAX_FILE, Tree, parts
@@ -119,8 +120,17 @@ class Service:
                 "        "
             )
         )
+        os.chmod(database, 0o600)
+        for suffix in ("-wal", "-shm"):
+            if Path(str(database) + suffix).exists():
+                os.chmod(str(database) + suffix, 0o600)
+        self.db.execute("CREATE TABLE IF NOT EXISTS grant_operations (id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL, grant_id TEXT NOT NULL, response TEXT NOT NULL)")
+        self.db.execute("CREATE TABLE IF NOT EXISTS renew_operations (id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL, grant_id TEXT NOT NULL, expires REAL NOT NULL)")
         # После restart старый writer не оживает: нужен новый grant.
         self.db.execute("UPDATE grants SET active=0")
+        self.db.execute("UPDATE grant_operations SET response='{}'")
+        emit("recovery.grants_fenced")
+        self.grant_deadlines = {}
         self.roots = {}
         self.projections = {}
 
@@ -173,11 +183,9 @@ class Service:
 
     def expire(self):
         """Отозвать grants с истёкшим TTL под общей сериализацией."""
-        for row in self.db.execute(
-            "SELECT id FROM grants WHERE active=1 AND expires<=?",
-            (self.clock(),),
-        ).fetchall():
-            self.revoke(row["id"])
+        for row in self.db.execute("SELECT id,expires FROM grants WHERE active=1").fetchall():
+            if row["expires"] <= self.clock() or time.monotonic() >= self.grant_deadlines.get(row["id"], 0):
+                self.revoke(row["id"])
 
     def revoke(self, grant):
         """Запретить grant в metadata и закрыть его pinned root.
@@ -186,6 +194,9 @@ class Service:
         ещё выполняющуюся server mutation того же writer.
         """
         self.db.execute("UPDATE grants SET active=0 WHERE id=?", (grant,))
+        self.db.execute("UPDATE grant_operations SET response='{}' WHERE grant_id=?", (grant,))
+        self.grant_deadlines.pop(grant, None)
+        emit("grant.fenced", grant_id=grant)
         root = self.roots.pop(grant, None)
         self.projections.pop(grant, None)
         if root:
@@ -234,7 +245,32 @@ class Service:
             403,
         )
 
-    def request(self, cn, operation, data, token=""):
+    def request(self, cn, operation, data, token="", trace_id=None, operation_id=None):
+        started = time.monotonic()
+        ctx = context.set({k: data.get(k) for k in ("operation_id", "project_id", "session_id", "grant_id", "epoch")} if isinstance(data, dict) else {})
+        try:
+            if operation_id is not None:
+                self.operation_id(operation_id)
+                context.set({**context.get(), "operation_id": operation_id})
+            if trace_id is not None:
+                require(self.canonical_uuid(trace_id),
+                        "InvalidTrace", "Canonical UUID required")
+                context.set({**context.get(), "trace_id": trace_id})
+            result = self._request(cn, operation, data, token)
+            event = operation if operation in {"grant.create", "grant.result", "grant.renew", "grant.revoke", "grant.phase", "checkpoint.commit", "checkpoint.restore"} else "rpc.completed"
+            emit(event, duration=time.monotonic()-started, result="success",
+                 repeat="monitor.probe" if operation == "workspace.stat" and not context.get().get("operation_id") else None)
+            return result
+        except Exception as error:
+            emit("rpc.failed", level="ERROR", duration=time.monotonic()-started,
+                 code=error.code if isinstance(error, StorageError) else "InternalError",
+                 outcome_known=False,
+                 repeat="monitor.probe.failed" if operation == "workspace.stat" and not context.get().get("operation_id") else None)
+            raise
+        finally:
+            context.reset(ctx)
+
+    def _request(self, cn, operation, data, token=""):
         """Авторизовать и выполнить одну storage operation под RLock.
 
         Args:
@@ -258,11 +294,19 @@ class Service:
             if operation == "live":
                 return {"status": "up", "version": "0.1.0"}
             if (
-                operation == "grant.config"
+                operation in ("grant.config", "grant.lease")
                 or operation.startswith("workspace.")
                 or operation.startswith("checkpoint.")
             ):
                 grant = self.grant(data.get("grant_id"), cn, token)
+                context.set({**context.get(), "project_id": grant["project"],
+                             "session_id": grant["session"], "epoch": grant["epoch"]})
+                if operation == "grant.lease":
+                    return {"grant_id": grant["id"], "session_id": grant["session"],
+                            "project_id": grant["project"], "epoch": grant["epoch"],
+                            "expires_at": grant["expires"],
+                            "remaining_seconds": max(0, min(grant["expires"] - self.clock(),
+                                self.grant_deadlines[grant["id"]] - time.monotonic()))}
                 if operation == "grant.config":
                     return {"files": self.projections[grant["id"]]}
                 if operation.startswith("checkpoint."):
@@ -386,7 +430,17 @@ class Service:
                     "status": p["status"],
                     "binding": binding,
                 }
+            if operation == "grant.result":
+                return self.grant_result(data["operation_id"])
             if operation == "grant.create":
+                op = data.get("operation_id")
+                if op is not None:
+                    self.operation_id(op)
+                    row = self.db.execute("SELECT fingerprint FROM grant_operations WHERE id=?", (op,)).fetchone()
+                    if row:
+                        require(row[0] == self.fingerprint(data), "OperationConflict", "ID payload mismatch", 409)
+                        emit("grant.retry")
+                        return self.grant_result(op)
                 return self.create_grant(data)
             if operation in ("grant.revoke", "grant.phase", "grant.renew"):
                 grant_id = data["grant_id"]
@@ -410,12 +464,36 @@ class Service:
                         "UPDATE grants SET phase=? WHERE id=?",
                         (phase, grant_id),
                     )
+                    emit("writer.phase", grant_id=grant_id, phase=phase)
                     return {"phase": phase}
-                expires = self.clock() + self.ttl(data)
-                self.db.execute(
-                    "UPDATE grants SET expires=? WHERE id=?",
-                    (expires, grant_id),
-                )
+                op = data.get("operation_id")
+                if op is not None:
+                    self.operation_id(op)
+                    require(data.get("session_id") == row["session"] and
+                            data.get("epoch") == self.db.execute("SELECT epoch FROM sessions WHERE id=?", (row["session"],)).fetchone()[0],
+                            "EpochConflict", "Renew binding mismatch", 409)
+                    old = self.db.execute("SELECT * FROM renew_operations WHERE id=?", (op,)).fetchone()
+                    if old:
+                        require(old["fingerprint"] == self.fingerprint(data), "OperationConflict", "ID payload mismatch", 409)
+                        return {"expires_at": old["expires"]}
+                ttl = self.ttl(data)
+                deadline = time.monotonic() + ttl
+                expires = self.clock() + ttl
+                try:
+                    self.db.execute("BEGIN IMMEDIATE")
+                    self.db.execute(
+                        "UPDATE grants SET expires=? WHERE id=?",
+                        (expires, grant_id),
+                    )
+                    if op is not None:
+                        self.db.execute("INSERT INTO renew_operations VALUES(?,?,?,?)", (op, self.fingerprint(data), grant_id, expires))
+                    self.db.execute("COMMIT")
+                except BaseException:
+                    if self.db.in_transaction:
+                        self.db.execute("ROLLBACK")
+                    raise
+                self.grant_deadlines[grant_id] = deadline
+                emit("grant.renewed", grant_id=grant_id)
                 return {"expires_at": expires}
             if operation.startswith("file."):
                 p, binding = self.project(data["project_id"])
@@ -721,6 +799,7 @@ class Service:
             pinned = root.subtree(directory)
         epoch = previous["epoch"] + 1 if previous else 1
         grant_id, token = uuid.uuid4().hex, secrets.token_urlsafe(32)
+        deadline = time.monotonic() + ttl
         expires = self.clock() + ttl
         try:
             self.db.execute("BEGIN IMMEDIATE")
@@ -762,6 +841,11 @@ class Service:
                     expires,
                 ),
             )
+            response = {"grant_id": grant_id, "token": token, "epoch": epoch,
+                        "expires_at": expires, "generation": previous["generation"] if previous else None}
+            if data.get("operation_id") is not None:
+                self.db.execute("INSERT INTO grant_operations VALUES(?,?,?,?)",
+                    (data["operation_id"], self.fingerprint(data), grant_id, json.dumps(response)))
             self.db.execute("COMMIT")
         except BaseException:
             if self.db.in_transaction:
@@ -770,13 +854,35 @@ class Service:
             raise
         self.roots[grant_id] = pinned
         self.projections[grant_id] = configuration
-        return {
-            "grant_id": grant_id,
-            "token": token,
-            "epoch": epoch,
-            "expires_at": expires,
-            "generation": previous["generation"] if previous else None,
-        }
+        self.grant_deadlines[grant_id] = deadline
+        emit("grant.created", grant_id=grant_id, epoch=epoch)
+        return response
+
+    @staticmethod
+    def canonical_uuid(value):
+        try:
+            return isinstance(value, str) and str(uuid.UUID(value)) == value
+        except ValueError:
+            return False
+
+    @staticmethod
+    def operation_id(value):
+        require(Service.canonical_uuid(value),
+                "InvalidOperationID", "Canonical UUID required")
+
+    @staticmethod
+    def fingerprint(data):
+        return hashlib.sha256(json.dumps(data, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+    def grant_result(self, operation_id):
+        self.operation_id(operation_id)
+        row = self.db.execute("SELECT * FROM grant_operations WHERE id=?", (operation_id,)).fetchone()
+        require(row is not None, "OperationNotFound", "Unknown operation", 404)
+        grant = self.db.execute("SELECT active,expires FROM grants WHERE id=?", (row["grant_id"],)).fetchone()
+        require(grant is not None and grant["active"] and grant["expires"] > self.clock()
+                and row["grant_id"] in self.roots,
+                "GrantUnavailable", "Grant fenced or expired; token cannot be reissued", 409)
+        return json.loads(row["response"])
 
     @staticmethod
     def files(action, tree, data, can_write):
@@ -957,6 +1063,7 @@ class Service:
                 "Generation ID already used or superseded",
                 409,
             )
+            emit("checkpoint.durable_ack", session_id=session, generation=generation, durable=True)
             return {"generation": generation, "durable": True}
         require(
             data.get("expected_generation") == grant["generation"],
@@ -998,6 +1105,7 @@ class Service:
             except BaseException:
                 self.db.execute("ROLLBACK")
                 raise
+            emit("checkpoint.durable_ack", session_id=session, generation=generation, durable=True)
             return {"generation": generation, "durable": True}
         incoming = base / ("incoming-" + uuid.uuid4().hex)
         incoming.mkdir(mode=0o700)
@@ -1042,6 +1150,7 @@ class Service:
             if self.db.in_transaction:
                 self.db.execute("ROLLBACK")
             raise
+        emit("checkpoint.durable_ack", session_id=session, generation=generation, durable=True)
         return {"generation": generation, "durable": True}
 
     def prepare_backup(self, data):
