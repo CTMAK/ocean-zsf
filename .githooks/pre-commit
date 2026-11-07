@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+repo_root=$(git rev-parse --show-toplevel)
+cd "$repo_root"
+if [ -n "${PYTHON:-}" ]; then
+    hook_python=$PYTHON
+elif [ -x .venv/bin/python ]; then
+    hook_python=.venv/bin/python
+else
+    hook_python=python3
+fi
+exec "$hook_python" scripts/git_checks.py pre-commit

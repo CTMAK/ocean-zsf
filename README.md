@@ -63,3 +63,5 @@ Docker 9443. Podman 9444 остаётся отдельным trial того же
 ## CI
 
 [Проверки GitHub Actions и ограничения доставки](docs/ci.md).
+
+[Локальные Git hooks: подключение и проверки](docs/hooks.md).
