@@ -19,7 +19,7 @@ include = ["ocean_zfs*"]
 [tool.ruff]
 line-length = 79
 target-version = "py312"
-extend-exclude = ["docs/scripts"]
+extend-exclude = ["docs/scripts", "ocean-backend"]
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "E501", "W"]

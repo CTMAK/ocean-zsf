@@ -1,0 +1,8 @@
+{
+  "storages": [
+    {"id": "lab-storage", "endpoint": "https://192.168.1.90:8443", "tls_ref": "storage-backend", "enabled": true}
+  ],
+  "workers": [
+    {"id": "lab-worker", "node_id": "ocean-node-test", "endpoint": "https://192.168.1.92:9443", "tls_ref": "node-controller", "enabled": true, "slots": 1, "storages": ["lab-storage"]}
+  ]
+}

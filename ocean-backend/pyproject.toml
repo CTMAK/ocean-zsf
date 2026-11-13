@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ocean-backend"
+version = "0.1.0"
+requires-python = ">=3.15.2,<3.16"
+dependencies = [
+    "fastapi==0.162.4",
+    "alembic==1.20.1",
+    "psycopg[binary]==3.3.8",
+    "PyJWT[crypto]==2.15.1",
+    "cryptography==50.0.2",
+    "uvicorn==0.54.0",
+]
+
+[project.optional-dependencies]
+test = ["pytest==9.2.0", "httpx2==2.16.0"]
+
+[tool.setuptools.packages.find]
+include = ["ocean_backend*"]

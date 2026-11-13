@@ -1,0 +1,31 @@
+{
+  "clerk": {
+    "issuer": "https://your-tenant.clerk.accounts.dev",
+    "origins": ["https://ocean.example.invalid"],
+    "audience": null
+  },
+  "tls": {
+    "storage-backend": {
+      "ca": "/run/credentials/ocean-backend/storage-ca.pem",
+      "cert": "/run/credentials/ocean-backend/storage-client.pem",
+      "key": "/run/credentials/ocean-backend/storage-client.key"
+    },
+    "node-controller": {
+      "ca": "/run/credentials/ocean-backend/node-ca.pem",
+      "cert": "/run/credentials/ocean-backend/node-client.pem",
+      "key": "/run/credentials/ocean-backend/node-client.key"
+    }
+  },
+  "quotas": {
+    "test": {"live": 67108864, "total": 134217728, "state": 67108864}
+  },
+  "timing": {
+    "storage_timeout": 25,
+    "node_timeout": 45,
+    "ttl": 1800,
+    "renew_before": 600,
+    "reserve": 120,
+    "attempts": 3,
+    "observe_interval": 30
+  }
+}
