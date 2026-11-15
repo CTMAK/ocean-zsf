@@ -5,7 +5,7 @@ sequenceDiagram
   participant N as Node Agent · Планируется
   participant C as Session container · Планируется
   U->>B: Планируется: Запустить сессию в Backend/API
-  B->>B: Планируется: Проверить права и атомарно занять lock; epoch назначает Storage
+  B->>B: Планируется: Проверить права и атомарно занять lock&#59; epoch назначает Storage
   B->>S: Планируется: Закрепить scope и выдать grant
   S-->>B: Планируется: Grant и ссылка на сохранённое состояние
   B->>N: Планируется: Подготовить сессию с grant и epoch
@@ -30,7 +30,7 @@ sequenceDiagram
     N-->>B: Планируется: Ошибка с ID операции
     B->>S: Планируется: Отозвать grant и завершить допущенные записи
     S-->>B: Планируется: Fencing подтверждён
-    B->>N: Планируется: Остановить writers; cleanup только после durable ACK
+    B->>N: Планируется: Остановить writers&#59; cleanup только после durable ACK
     B->>B: Планируется: Освободить lock только после подтверждённых fencing и cleanup
     B-->>U: Планируется: Ошибка либо RecoveryRequired при неизвестном fencing
   end

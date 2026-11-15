@@ -33,13 +33,15 @@ docs/
 
 Backend/Node Agent — внешние подсистемы; здесь storage integration clients. API не получает административных capabilities, ZFS executor — root-служба с allowlist. Service владеет Tree на lifetime grant; revoke закрывает его под общей блокировкой. SQLite metadata и native state — разные базы с разными владельцами/lifetime.
 
-Развёртывание: [operations.md](operations.md), контракты: [implementation.md](implementation.md), проверки: [test-report.md](test-report.md). Промышленное развёртывание и настоящие harness adapters — **Планируется**.
+Развёртывание: [operations.md](operations.md), контракты: [implementation.md](implementation.md), проверки: [test-report.md](test-report.md). Промышленное HA остаётся **Планируется**. Настоящие CLI adapters уже работают
+на отдельном Node; native resume сохраняет его локальный диск, не использует
+test-v1 checkpoint как универсальный checkpoint настоящих CLI.
 
 ## Границы ответственности
 
 Service хранит семь таблиц metadata, сериализует grants/файловые mutations и
-владеет открытыми корнями Tree. Backend отвечает за бизнес-права и свои locks —
-**Планируется**. Node отвечает за контейнер, staging и подтверждение stop/cleanup.
+владеет открытыми корнями Tree. Backend отвечает за бизнес-права и свои locks в PostgreSQL; он уже реализован
+в отдельном репозитории ocean-backend. Node отвечает за контейнер, staging и подтверждение stop/cleanup.
 ControlClient не имеет пользовательского File API; executor получает только
 разрешённые административные операции по проверенному Unix socket.
 

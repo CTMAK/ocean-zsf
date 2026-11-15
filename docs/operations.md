@@ -1,5 +1,10 @@
 # Ocean ZFS — установка и эксплуатация v0.1
 
+Срез интеграции на 15.11.2026: Backend .93/PostgreSQL и Node .92/Docker
+реализованы отдельно; дубли исходников Backend удалены. Storage RPC и schema
+этой актуализацией не менялись. Текущая регрессия — 33 unit tests; датированные
+VM/ZFS результаты ниже не объявляются повторно выполненными.
+
 ## Размещение
 
 Storage `deploy@192.168.1.90`, Proxmox VMID 105: OpenZFS в Linux, systemd-службы `ocean-zfs-executor`, `ocean-zfs`, timer `ocean-zfs-snapshots`. API `192.168.1.90:8443`, TLS 1.3 + client certificate.

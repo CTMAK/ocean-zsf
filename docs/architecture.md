@@ -1,7 +1,8 @@
 # Архитектура Ocean ZFS v0.1
 
-Сверено с кодом на коммите `ddf0958`: Storage и подготовительные контракты
-реализованы; Backend **Планируется**. Новые RPC проверены на основном Docker
+Состояние на 15.11.2026: Storage v0.1 и scoped контракты реализованы;
+Backend с PostgreSQL работает отдельно на .93, Node — на .92.
+Актуализация документации не меняет Storage RPC/DDL. Новые RPC проверены на основном Docker
 Node 9443. Podman trial 9444 не обновлялся, его прежние испытания не подтверждают
 новый контракт. Границы локальных/VM-проверок: [отчёт](test-report.md).
 
@@ -9,7 +10,8 @@ Node 9443. Podman trial 9444 не обновлялся, его прежние и
 
 Service проверяет Backend либо scoped Node identity, сериализует допуск записей,
 grants и fencing. ControlClient обращается к отдельному root executor через
-Unix socket; файловые данные не проходят через будущий Backend.
+Unix socket. Файлы браузера проходят через Backend File API; агентские байты
+идут через scoped FUSE напрямую к Storage, без транзита через Backend.
 
 ![[Projects/Linux/Ocean/ocean-zfs/docs/diagrams/overview.mmd]]
 
@@ -19,7 +21,8 @@ Unix socket; файловые данные не проходят через бу
 
 Grant и результат create фиксируются одной SQLite-транзакцией. Renewal состоит
 из Storage renew и Node lease_update; очистка staging допускается только после
-durable checkpoint ACK. Lock Backend — **Планируется**; server fencing уже действует.
+durable checkpoint ACK. Directory Lock и reservations Backend реализованы в PostgreSQL; server fencing
+действует независимо от них. Схема ниже показывает test-v1 checkpoint путь.
 
 ![[Projects/Linux/Ocean/ocean-zfs/docs/diagrams/sequence.mmd]]
 
@@ -83,7 +86,8 @@ JSON-диагностики находятся в diagnostics.py; отдельн
 
 [Исходник Mermaid](diagrams/erd-planned.mmd).
 
-`Project` имеет ровно одну актуальную `StorageBinding` после Provisioning; в промежуточных/ошибочных состояниях привязка может отсутствовать. `committed_generation_id` nullable и проверяется как поколение именно данной Session через составной FK/transaction constraint при реализации. `directory_id` — ссылка на логическую идентичность каталога в файловой системе, не FK на несуществующую таблицу. `CheckpointGeneration` immutable после публикации. Owner/User — внешняя для этой подсистемы сущность Backend; её существующая схема неизвестна.
+`Project` имеет ровно одну актуальную `StorageBinding` после Provisioning; в промежуточных/ошибочных состояниях привязка может отсутствовать. `committed_generation_id` nullable и проверяется как поколение именно данной Session через составной FK/transaction constraint при реализации. `directory_id` — ссылка на логическую идентичность каталога в файловой системе, не FK на несуществующую таблицу. `CheckpointGeneration` immutable после публикации. Owner/User — внешняя для этой подсистемы сущность Backend; её фактическая схема теперь находится в отдельном ocean-backend/migrations.
+Приведённая planned ERD сохранена как историческая концепция, не DDL Backend.
 
 ## Эксплуатация и сопровождение
 

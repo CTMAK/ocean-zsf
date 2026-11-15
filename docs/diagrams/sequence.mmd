@@ -13,7 +13,7 @@ sequenceDiagram
         alt Grant активен в текущем процессе
             S-->>A: Исторический результат без нового grant
         else Grant отозван, истёк либо Storage перезапущен
-            S-->>A: GrantUnavailable; writer не оживает
+            S-->>A: GrantUnavailable&#59; writer не оживает
         end
     end
     A->>N: session.prepare и session.start
@@ -29,12 +29,12 @@ sequenceDiagram
     end
     A->>N: quiesce, checkpoint после test-v1 turn
     N->>S: checkpoint.commit с generation и CAS
-    S->>S: fsync файлов и каталогов; atomic rename поколения
+    S->>S: fsync файлов и каталогов&#59; atomic rename поколения
     S->>D: Зафиксировать manifest и current generation
     S-->>N: durable=true и generation
     N-->>A: Saved
     A->>N: finish подтверждённого поколения
     N-->>A: Cleanup ACK
     A->>S: grant.revoke
-    S->>D: active=0; очистить recoverable результат
+    S->>D: active=0&#59; очистить recoverable результат
     S-->>A: fenced=true после барьера старых RPC

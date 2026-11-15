@@ -1,5 +1,5 @@
 flowchart LR
-    B["Ocean Backend — Планируется"] -->|"Административный RPC — Планируется"| API
+    B["Ocean Backend .93: PostgreSQL и HTTP API"] -->|"Административный mTLS RPC"| API
     A["Административный runner"] -->|"mTLS grant.create/result/renew/revoke"| API
     subgraph S["Storage VM .90 — реализовано"]
         API["Storage API :8443"] --> V["Service: scope, epoch, phase, fencing"]
@@ -12,10 +12,11 @@ flowchart LR
     subgraph W["Один worker .92"]
         N["Основной Node: Docker :9443"] --> F["Scoped FUSE на worker"]
         N --> L["Локальный native staging"]
-        F --> K["Временный test-v1 контейнер"]
+        F --> K["Контейнер test-v1 или native CLI"]
         T["Podman :9444 — отдельный trial; без fallback"]
     end
-    A -->|"Команды сессии и inventory"| N
+    B -->|"Команды сессии и inventory"| N
+    A -->|"Проверочные команды"| N
     N -->|"Node mTLS: grant.lease и checkpoint"| API
     F -->|"Node mTLS и token; workspace RPC"| API
     Z -.->|"Независимая репликация — Планируется"| BK["Отдельная площадка резервных копий — Планируется"]
