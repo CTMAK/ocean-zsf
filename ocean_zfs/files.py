@@ -282,7 +282,16 @@ class Tree:
             )
         with self.parent(path) as (fd, name):
             if info["type"] == "directory":
-                os.rmdir(name, dir_fd=fd)
+                try:
+                    os.rmdir(name, dir_fd=fd)
+                except OSError as error:
+                    # This rejection precedes mutation. Errors from fsync below
+                    # remain uncertain: rmdir may already have succeeded.
+                    if error.errno in (errno.ENOTEMPTY, errno.EEXIST):
+                        raise StorageError(
+                            "DirectoryNotEmpty", "Directory is not empty", 409
+                        ) from None
+                    raise
             else:
                 os.unlink(name, dir_fd=fd)
             os.fsync(fd)
