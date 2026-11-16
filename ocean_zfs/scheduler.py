@@ -39,14 +39,16 @@ def main():
         project_id = project["id"]
         snapshot = str(uuid.uuid4())
         try:
-            client.call(
-                "snapshot.create", project_id=project_id, snapshot_id=snapshot
+            result = client.call(
+                "snapshot.create", project_id=project_id, snapshot_id=snapshot, skip_unchanged=True
             )
         except StorageError as error:
             if error.code == "LockConflict":
                 emit("snapshot.skipped", project_id=project_id, code="LockConflict")
                 continue
             raise
+        if result.get("skipped"):
+            continue
         history = state.setdefault(project_id, [])
         history.append(snapshot)
         while len(history) > args.retain:

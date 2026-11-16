@@ -21,6 +21,7 @@ from contextlib import closing
 from pathlib import Path
 
 from .diagnostics import context, emit
+from .changes import Changes
 from .errors import StorageError, require
 from .executor import identifier
 from .files import MAX_FILE, Tree, parts
@@ -126,6 +127,7 @@ class Service:
                 os.chmod(str(database) + suffix, 0o600)
         self.db.execute("CREATE TABLE IF NOT EXISTS grant_operations (id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL, grant_id TEXT NOT NULL, response TEXT NOT NULL)")
         self.db.execute("CREATE TABLE IF NOT EXISTS renew_operations (id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL, grant_id TEXT NOT NULL, expires REAL NOT NULL)")
+        self.changes = Changes(self.db, self.clock)
         # После restart старый writer не оживает: нужен новый grant.
         self.db.execute("UPDATE grants SET active=0")
         self.db.execute("UPDATE grant_operations SET response='{}'")
@@ -326,12 +328,10 @@ class Service:
                         "Cannot modify grant root",
                         403,
                     )
-                return self.files(
-                    operation.split(".", 1)[1],
-                    self.roots[grant["id"]],
-                    data,
-                    can_write=grant["phase"] == "agent",
-                )
+                return self.tracked_files(operation.split(".", 1)[1],
+                    self.roots[grant["id"]], data, grant["phase"] == "agent",
+                    grant["project"], prefix=grant["directory"], source="agent",
+                    session=grant["session"])
             self.backend(cn)
             if operation == "ready":
                 require(
@@ -340,7 +340,7 @@ class Service:
                     "ZFS dataset root unavailable",
                     503,
                 )
-                return {"status": "ready"}
+                return {"status": "ready", "capabilities": {"file_changes": "cursor-v1"}}
             if operation == "project.list":
                 return {
                     "projects": [
@@ -495,6 +495,16 @@ class Service:
                 self.grant_deadlines[grant_id] = deadline
                 emit("grant.renewed", grant_id=grant_id)
                 return {"expires_at": expires}
+            if operation in {"changes.read", "files.manifest", "snapshot.list"}:
+                p, binding = self.project(data["project_id"])
+                if operation == "changes.read":
+                    return self.changes.read(p["id"], data)
+                if operation == "snapshot.list":
+                    return {"head": self.changes.head(p["id"]), "snapshots": [
+                        {"id": r["id"], "cursor": r["cursor"], "created_at": r["created"]}
+                        for r in self.db.execute("SELECT m.* FROM snapshot_marks m JOIN snapshots s ON s.id=m.id WHERE m.project=? ORDER BY m.created DESC,m.id DESC LIMIT 100", (p["id"],))]}
+                with Tree(binding["project"]["path"]) as tree:
+                    return self.changes.manifest(p["id"], tree)
             if operation.startswith("file."):
                 p, binding = self.project(data["project_id"])
                 path = data.get("path", "")
@@ -528,7 +538,7 @@ class Service:
                             409,
                         )
                 with Tree(binding["project"]["path"]) as tree:
-                    return self.files(action, tree, data, can_write=True)
+                    return self.tracked_files(action, tree, data, True, p["id"], source="backend")
             if operation == "snapshot.create":
                 p, _ = self.project(data["project_id"])
                 require(
@@ -537,19 +547,22 @@ class Service:
                     "Revoke grants before a consistent snapshot",
                     409,
                 )
-                # UUID клиента позволяет повторить snapshot без дубля.
+                head = self.changes.head(p["id"])
                 snap_id = str(uuid.UUID(data["snapshot_id"]))
-                row = self.db.execute(
-                    "SELECT * FROM snapshots WHERE id=?", (snap_id,)
-                ).fetchone()
+                row = self.db.execute("SELECT * FROM snapshots WHERE id=?", (snap_id,)).fetchone()
                 if row:
-                    require(
-                        row["project"] == p["id"],
-                        "Conflict",
-                        "Snapshot ID already used",
-                        409,
-                    )
+                    require(row["project"] == p["id"], "Conflict", "Snapshot ID already used", 409)
                     return json.loads(row["refs"])
+                mark = self.db.execute("SELECT * FROM snapshot_marks WHERE id=?", (snap_id,)).fetchone()
+                require(not mark or mark["project"] == p["id"], "Conflict", "Snapshot ID already used", 409)
+                if data.get("skip_unchanged") and not mark:
+                    latest = self.db.execute("SELECT m.cursor FROM snapshot_marks m JOIN snapshots s ON s.id=m.id WHERE m.project=? ORDER BY m.created DESC,m.rowid DESC LIMIT 1", (p["id"],)).fetchone()
+                    if latest and latest["cursor"] == head:
+                        return {"skipped": True, "cursor": head}
+                # Persist before ZFS: after an interrupted attempt this is a safe
+                # lower bound, never a later cursor falsely covering unsnapped writes.
+                self.db.execute("INSERT OR IGNORE INTO snapshot_marks VALUES(?,?,?,?)",
+                    (snap_id, p["id"], head, self.clock()))
                 refs = self.control.execute(
                     {
                         "operation": "snapshot",
@@ -603,6 +616,7 @@ class Service:
                     }
                 )
                 self.db.execute("DELETE FROM snapshots WHERE id=?", (snap_id,))
+                self.db.execute("DELETE FROM snapshot_marks WHERE id=?", (snap_id,))
                 return result
             raise StorageError("NotFound", "Unknown operation", 404)
 
@@ -883,6 +897,22 @@ class Service:
                 and row["grant_id"] in self.roots,
                 "GrantUnavailable", "Grant fenced or expired; token cannot be reissued", 409)
         return json.loads(row["response"])
+
+    def tracked_files(self, action, tree, data, can_write, project, prefix="", source="backend", session=None):
+        if action not in {"write", "mkdir", "remove", "rename", "chmod", "utimens"}:
+            return self.files(action, tree, data, can_write)
+        require(can_write, "WriterPhase", "Agent writer phase is not active", 409)
+        path = data.get("path", "")
+        parts(path, True)
+        event = {"action": action, "path": (prefix + "/" if prefix else "") + path,
+                 "source": source}
+        if session:
+            event["session_id"] = session
+        if action == "rename":
+            parts(data["target"])
+            event["target"] = (prefix + "/" if prefix else "") + data["target"]
+        return self.changes.mutate(project, event,
+            lambda: self.files(action, tree, data, can_write))
 
     @staticmethod
     def files(action, tree, data, can_write):
