@@ -40,6 +40,7 @@ Docker 9443. Podman 9444 остаётся отдельным trial того же
 - [Подготовительный контракт Backend: grants, lease, inventory и logs](docs/backend-preparation.md).
 
 - [Единый журнал файлов и связь со снимками](docs/file-changes.md).
+- [Исправление отказа удаления непустой папки](docs/nonempty-remove-fix.md).
 
 - [Реализованный контракт и ограничения](docs/implementation.md).
 - [Установка и эксплуатация](docs/operations.md).
