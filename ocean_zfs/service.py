@@ -911,8 +911,14 @@ class Service:
         if action == "rename":
             parts(data["target"])
             event["target"] = (prefix + "/" if prefix else "") + data["target"]
-        return self.changes.mutate(project, event,
-            lambda: self.files(action, tree, data, can_write))
+        def mutate():
+            result = self.files(action, tree, data, can_write)
+            if action != "remove":
+                stat = tree.stat(data["target"] if action == "rename" else path)
+                event.update(kind=stat["type"], size=stat["size"],
+                    version=f"{stat['inode']}:{stat['size']}:{stat['mtime_ns']}:{stat['mode']}")
+            return result
+        return self.changes.mutate(project, event, mutate)
 
     @staticmethod
     def files(action, tree, data, can_write):

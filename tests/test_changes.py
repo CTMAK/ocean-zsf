@@ -33,6 +33,8 @@ class ChangeTests(unittest.TestCase):
         self.assertEqual('agent', event['source'])
         self.assertEqual(revision, event['revision'])
         self.assertNotIn('content', event)
+        manifest = self.call('files.manifest', project_id='p1')
+        self.assertEqual(event['version'], next(e['version'] for e in manifest['entries'] if e['path']=='Backend/two'))
         self.assert_code('Forbidden', lambda: self.node(grant, 'changes.read', project_id='p1'))
 
     def test_manifest_metadata_and_reserved_config(self):
